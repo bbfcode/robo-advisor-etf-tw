@@ -1,0 +1,5 @@
+﻿,Risk Need,Risk-Taking Ability,容忍度分數,Behavioral Tolerance,風險類型,紅燈,低容忍度提醒,過度自信指數,風險趨避係數A
+王阿姨（58 歲，準備退休）,LOW,LOW,10,LOW,保守型,False,False,0.0,27.5
+陳先生（35 歲，上班族）,MODERATE,MODERATE,18,MODERATE,穩健型,False,False,0.0,11.5
+林同學（22 歲，大學生）,HIGH,HIGH,26,HIGH,積極型,False,False,0.0,3.833333333333333
+張小姐（30 歲，3 年內要買房）,HIGH,LOW,27,HIGH,保守型,True,False,50.0,16.875

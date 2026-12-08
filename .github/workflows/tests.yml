@@ -1,0 +1,22 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+          cache: pip
+      - uses: actions/setup-node@v4        # 問卷計分的 Python／JavaScript 對照測試要用 Node
+        with:
+          node-version: "20"
+      - run: pip install -r requirements.txt
+      - name: 全部測試
+        working-directory: 02_我的程式碼
+        run: python -m unittest discover -s robo_core/tests -t . -v

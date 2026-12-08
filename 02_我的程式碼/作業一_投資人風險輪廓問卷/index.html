@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>投資人風險輪廓問卷 — Digital Investor Profiling System</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="scoring.js"></script>
+<style>
+  :root {
+    --navy: #1c3d5a;
+    --blue: #2f6fb0;
+    --teal: #2aa198;
+    --amber: #c98a2c;
+    --red: #b23b3b;
+    --bg: #f5f7fa;
+    --card-bg: #ffffff;
+    --border: #dbe2ea;
+    --text: #1f2937;
+    --muted: #6b7280;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  header {
+    background: linear-gradient(135deg, var(--navy), var(--blue));
+    color: #fff;
+    padding: 28px 20px;
+    text-align: center;
+  }
+  header h1 { margin: 0 0 6px; font-size: 1.5rem; }
+  header p { margin: 0; opacity: 0.85; font-size: 0.9rem; }
+
+  .container {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 20px 16px 60px;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    flex: 1;
+    min-width: 140px;
+    padding: 12px 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 10px 10px 0 0;
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--muted);
+    transition: all 0.15s ease;
+  }
+  .tab-btn.active {
+    background: var(--blue);
+    color: #fff;
+    border-color: var(--blue);
+  }
+  .tab-btn .step-badge {
+    display: inline-block;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.08);
+    margin-right: 6px;
+    font-size: 0.75rem;
+    line-height: 20px;
+  }
+  .tab-btn.active .step-badge { background: rgba(255,255,255,0.25); }
+
+  .panel {
+    display: none;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 0 10px 10px 10px;
+    padding: 24px;
+  }
+  .panel.active { display: block; }
+
+  .panel h2 { margin-top: 0; font-size: 1.15rem; color: var(--navy); }
+  .panel .subtitle { color: var(--muted); font-size: 0.88rem; margin-bottom: 20px; }
+
+  .field { margin-bottom: 20px; }
+  .field label.question { display: block; font-weight: 600; margin-bottom: 8px; }
+  .field .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    color: var(--teal);
+    background: rgba(42,161,152,0.1);
+    border-radius: 6px;
+    padding: 1px 8px;
+    margin-left: 6px;
+    font-weight: 500;
+    vertical-align: middle;
+  }
+  .field input[type="number"], .field select {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    background: #fff;
+  }
+  .scale {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .scale label {
+    flex: 1;
+    min-width: 90px;
+    text-align: center;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 6px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    color: var(--muted);
+    background: #fbfcfe;
+  }
+  .scale input { display: none; }
+  .scale input:checked + span { color: #fff; }
+  .scale label:has(input:checked) {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+  }
+  .scale label:has(input:checked) span { color: #fff; }
+
+  .nav-buttons {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 24px;
+  }
+  .btn {
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .btn.primary {
+    background: var(--blue);
+    color: #fff;
+    border-color: var(--blue);
+  }
+
+  .analyze-bar {
+    text-align: center;
+    margin-top: 24px;
+  }
+  .analyze-bar button {
+    padding: 14px 36px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, var(--teal), var(--blue));
+    border: none;
+    border-radius: 30px;
+    cursor: pointer;
+  }
+  .analyze-bar .hint { margin-top: 8px; color: var(--muted); font-size: 0.8rem; }
+
+  #results {
+    display: none;
+    margin-top: 28px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+  }
+  #results h2 { margin-top: 0; color: var(--navy); }
+
+  .type-banner {
+    text-align: center;
+    padding: 18px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    color: #fff;
+  }
+  .type-banner.conservative { background: linear-gradient(135deg, #3f6a8f, #2f4f6b); }
+  .type-banner.moderate { background: linear-gradient(135deg, var(--teal), #1f8a7d); }
+  .type-banner.aggressive { background: linear-gradient(135deg, var(--amber), #a9631a); }
+  .type-banner .type-name { font-size: 1.6rem; font-weight: 800; }
+  .type-banner .type-sub { font-size: 0.85rem; opacity: 0.9; }
+
+  .factor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .factor-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+  }
+  .factor-card .label { font-size: 0.78rem; color: var(--muted); }
+  .factor-card .value { font-size: 1.1rem; font-weight: 700; margin-top: 4px; }
+  .factor-card .value.LOW { color: var(--blue); }
+  .factor-card .value.MODERATE { color: var(--teal); }
+  .factor-card .value.HIGH { color: var(--amber); }
+
+  .alert-box {
+    border-left: 4px solid var(--red);
+    background: rgba(178,59,59,0.06);
+    padding: 12px 14px;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    font-size: 0.88rem;
+  }
+  .alert-box.warn {
+    border-left-color: var(--amber);
+    background: rgba(201,138,44,0.08);
+  }
+
+  .chart-wrap { max-width: 460px; margin: 0 auto; }
+
+  .missing-field-alert {
+    background: rgba(178,59,59,0.08);
+    border: 1px solid var(--red);
+    color: var(--red);
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-size: 0.85rem;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>投資人風險輪廓問卷</h1>
+  <p>Digital Investor Profiling System — 作業一（進度檢查點版本）</p>
+</header>
+
+<div class="container">
+
+  <div id="missingAlert" class="missing-field-alert"></div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="1"><span class="step-badge">1</span>傳統風險評估</button>
+    <button class="tab-btn" data-tab="2"><span class="step-badge">2</span>行為與情緒評估</button>
+    <button class="tab-btn" data-tab="3"><span class="step-badge">3</span>財務條件</button>
+  </div>
+
+  <!-- ============ Panel 1: Traditional Risk Profiling ============ -->
+  <section class="panel active" id="panel-1">
+    <h2>Panel 1 · Traditional Risk Profiling</h2>
+    <p class="subtitle">用結構化問題取得相對穩定的基本資訊與風險態度。</p>
+
+    <div class="field">
+      <label class="question">P1-1　您的年齡？</label>
+      <input type="number" id="p1_age" min="18" max="100" placeholder="例如 22">
+    </div>
+
+    <div class="field">
+      <label class="question">P1-2　您目前的年收入區間？</label>
+      <select id="p1_income">
+        <option value="">請選擇</option>
+        <option value="0">30萬以下</option>
+        <option value="1">30～60萬</option>
+        <option value="2">60～100萬</option>
+        <option value="3">100～200萬</option>
+        <option value="4">200萬以上</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="question">P1-3　您目前的可投資總資產區間？</label>
+      <select id="p1_assets">
+        <option value="">請選擇</option>
+        <option value="0">10萬以下</option>
+        <option value="1">10～50萬</option>
+        <option value="2">50～200萬</option>
+        <option value="3">200～1000萬</option>
+        <option value="4">1000萬以上</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="question">P1-4　這筆資金預計多久後會用到？
+        <span class="source-tag">CFA IRP · Goal Time Horizon</span></label>
+      <select id="p1_horizon">
+        <option value="">請選擇</option>
+        <option value="short">5 年以內（含）</option>
+        <option value="mid">6～9 年</option>
+        <option value="long">10 年以上（含）</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="question">P1-5　這筆投資的主要目標是？
+        <span class="source-tag">CFA IRP · Risk Need 代理變數</span></label>
+      <select id="p1_goal">
+        <option value="">請選擇</option>
+        <option value="10">保本 — 盡量不要虧損本金</option>
+        <option value="25">穩定收入 — 追求穩定現金流</option>
+        <option value="50">均衡成長 — 兼顧成長與穩定</option>
+        <option value="75">積極成長 — 追求較高的長期成長</option>
+        <option value="90">高成長 — 願意承受高波動換取最大成長</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="question">P1-6　整體而言，您能接受投資組合在短期內下跌多少而不驚慌？
+        <span class="source-tag">CFA IRP · Risk Tolerance</span></label>
+      <div class="scale" data-name="p1_risktol">
+        <label><input type="radio" name="p1_risktol" value="1"><span>幾乎不能忍受虧損</span></label>
+        <label><input type="radio" name="p1_risktol" value="2"><span>只能忍受小幅波動</span></label>
+        <label><input type="radio" name="p1_risktol" value="3"><span>可接受中度波動</span></label>
+        <label><input type="radio" name="p1_risktol" value="4"><span>能忍受較大波動</span></label>
+        <label><input type="radio" name="p1_risktol" value="5"><span>願意承受大幅波動換取長期報酬</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="question">P1-7　以下兩種投資組合，您比較偏好哪一種？
+        <span class="source-tag">CFA IRP · Risk Preference</span></label>
+      <div class="scale" data-name="p1_riskpref">
+        <label><input type="radio" name="p1_riskpref" value="1"><span>完全偏好穩定、報酬較低</span></label>
+        <label><input type="radio" name="p1_riskpref" value="2"><span>偏向穩定</span></label>
+        <label><input type="radio" name="p1_riskpref" value="3"><span>兩者兼顧</span></label>
+        <label><input type="radio" name="p1_riskpref" value="4"><span>偏向較高報酬</span></label>
+        <label><input type="radio" name="p1_riskpref" value="5"><span>完全偏好報酬有機會較高但波動大</span></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Panel 2: Behavioral & Emotional Assessment ============ -->
+  <section class="panel" id="panel-2">
+    <h2>Panel 2 · Behavioral &amp; Emotional Assessment</h2>
+    <p class="subtitle">本版本以結構化選擇題模擬情境反應與情緒指標（進度檢查點簡化版，未串接 LLM）。</p>
+
+    <div class="field">
+      <label class="question">P2-1　如果您的投資組合一個月內下跌 20%，您會怎麼做？
+        <span class="source-tag">CFA IRP · Risk Composure</span></label>
+      <div class="scale" data-name="p2_composure">
+        <label><input type="radio" name="p2_composure" value="1"><span>賣出全部或大部分</span></label>
+        <label><input type="radio" name="p2_composure" value="3"><span>維持不動，繼續觀察</span></label>
+        <label><input type="radio" name="p2_composure" value="5"><span>加碼買進</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="question">P2-2　兩個選擇：(a) 保證拿回目前 95% 本金；(b) 有機會拿回 100%，但也可能只剩 85%。您選哪個？
+        <span class="source-tag">CFA IRP · Risk Perception</span></label>
+      <div class="scale" data-name="p2_perception">
+        <label><input type="radio" name="p2_perception" value="1"><span>一定選(a) 保證95%</span></label>
+        <label><input type="radio" name="p2_perception" value="2"><span>比較偏向(a)</span></label>
+        <label><input type="radio" name="p2_perception" value="3"><span>難以決定</span></label>
+        <label><input type="radio" name="p2_perception" value="4"><span>比較偏向(b)</span></label>
+        <label><input type="radio" name="p2_perception" value="5"><span>一定選(b) 賭賭看</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="question">P2-3　最近市場波動較大，您對目前投資組合的感受是？
+        <span class="source-tag">情緒指標 · 焦慮</span></label>
+      <div class="scale" data-name="p2_anxiety">
+        <label><input type="radio" name="p2_anxiety" value="1"><span>完全不擔心</span></label>
+        <label><input type="radio" name="p2_anxiety" value="2"><span>稍微在意</span></label>
+        <label><input type="radio" name="p2_anxiety" value="3"><span>會留意但還好</span></label>
+        <label><input type="radio" name="p2_anxiety" value="4"><span>頗為焦慮</span></label>
+        <label><input type="radio" name="p2_anxiety" value="5"><span>非常焦慮</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="question">P2-4　如果您的朋友靠 AI 選股在一個月內賺了 30%，而您的投資只有 5%，您會怎麼做？
+        <span class="source-tag">情緒指標 · 從眾傾向</span></label>
+      <div class="scale" data-name="p2_herding">
+        <label><input type="radio" name="p2_herding" value="1"><span>完全不受影響，維持原計畫</span></label>
+        <label><input type="radio" name="p2_herding" value="3"><span>會研究但先觀察</span></label>
+        <label><input type="radio" name="p2_herding" value="5"><span>立刻跟進調整或加碼類似標的</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="question">P2-5　自我評估：您對投資／金融的了解程度？
+        <span class="source-tag">CFA IRP · Investing Experience（自陳）</span></label>
+      <div class="scale" data-name="p2_exp_self">
+        <label><input type="radio" name="p2_exp_self" value="1"><span>完全不熟悉</span></label>
+        <label><input type="radio" name="p2_exp_self" value="2"><span>略懂皮毛</span></label>
+        <label><input type="radio" name="p2_exp_self" value="3"><span>普通</span></label>
+        <label><input type="radio" name="p2_exp_self" value="4"><span>相當熟悉</span></label>
+        <label><input type="radio" name="p2_exp_self" value="5"><span>非常熟悉</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="question">P2-6　分散投資（diversification）的主要目的最接近下列何者？
+        <span class="source-tag">CFA IRP · Financial Knowledge（客觀測驗）</span></label>
+      <select id="p2_quiz1">
+        <option value="">請選擇</option>
+        <option value="wrong">保證投資組合一定獲利</option>
+        <option value="correct">降低單一資產或來源失靈對整體組合的衝擊</option>
+        <option value="wrong">讓報酬率一定高於大盤</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="question">P2-7　若某資產「流動性低」，代表下列何者？
+        <span class="source-tag">CFA IRP · Financial Knowledge（客觀測驗）</span></label>
+      <select id="p2_quiz2">
+        <option value="">請選擇</option>
+        <option value="wrong">這個資產完全沒有風險</option>
+        <option value="correct">短時間內要用合理價格變現會比較困難</option>
+        <option value="wrong">這個資產的報酬率一定比較高</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- ============ Panel 3: Financial Capacity ============ -->
+  <section class="panel" id="panel-3">
+    <h2>Panel 3 · Financial Capacity</h2>
+    <p class="subtitle">評估實際的財務能力與限制條件（Risk Capacity）。</p>
+
+    <div class="field">
+      <label class="question">P3-1　您每個月的收支狀況？
+        <span class="source-tag">CFA IRP · Risk Capacity</span></label>
+      <select id="p3_cashflow">
+        <option value="">請選擇</option>
+        <option value="0">經常入不敷出</option>
+        <option value="1">大致打平</option>
+        <option value="2">固定有結餘</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="question">P3-2　您是否有 3～6 個月生活費的緊急預備金？
+        <span class="source-tag">CFA IRP · Risk Capacity</span></label>
+      <div class="scale" data-name="p3_emergency">
+        <label><input type="radio" name="p3_emergency" value="yes"><span>有</span></label>
+        <label><input type="radio" name="p3_emergency" value="no"><span>沒有</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="question">P3-3　您目前的總負債（房貸除外）占總資產的比例？
+        <span class="source-tag">CFA IRP · Risk Capacity</span></label>
+      <select id="p3_debt">
+        <option value="">請選擇</option>
+        <option value="0">10% 以下</option>
+        <option value="1">10～30%</option>
+        <option value="2">30～50%</option>
+        <option value="3">50～70%</option>
+        <option value="4">70% 以上</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="question">P3-4　未來 12 個月內，您預估需要從這筆投資中提領使用的金額，大約占投組價值的比例？
+        <span class="source-tag">CFA IRP · Need for Liquidity（5% 門檻）</span></label>
+      <div class="scale" data-name="p3_liquidity">
+        <label><input type="radio" name="p3_liquidity" value="low"><span>低於 5%</span></label>
+        <label><input type="radio" name="p3_liquidity" value="high"><span>5% 以上</span></label>
+      </div>
+    </div>
+  </section>
+
+  <div class="analyze-bar">
+    <button id="analyzeBtn" onclick="handleAnalyze()">Analyze My Profile</button>
+    <div class="hint">按下後會依序檢查三個 Panel 是否填寫完整，並立即產生分數、雷達圖與 Investor Type</div>
+  </div>
+
+  <!-- ============ Results ============ -->
+  <section id="results">
+    <h2>Dynamic Investor Risk Profile</h2>
+
+    <div id="alertArea"></div>
+
+    <div id="typeBanner" class="type-banner">
+      <div class="type-sub">Investor Type</div>
+      <div class="type-name" id="typeName">—</div>
+    </div>
+
+    <div class="factor-grid">
+      <div class="factor-card">
+        <div class="label">Risk Need<br>風險需求</div>
+        <div class="value" id="needValue">—</div>
+      </div>
+      <div class="factor-card">
+        <div class="label">Risk-Taking Ability<br>風險承受能力</div>
+        <div class="value" id="abilityValue">—</div>
+      </div>
+      <div class="factor-card">
+        <div class="label">Behavioral Loss Tolerance<br>行為性虧損容忍度</div>
+        <div class="value" id="toleranceValue">—</div>
+      </div>
+      <div class="factor-card">
+        <div class="label">行為容忍度總分<br>（6～30分）</div>
+        <div class="value" id="toleranceScore">—</div>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="radarChart"></canvas>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* ===================================================================
+ * 頁籤切換（作業一固定三個 Panel：傳統風險 / 行為情緒 / 財務條件）
+ * =================================================================== */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+function switchTab(n) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === String(n)));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + n));
+}
+
+/* ===================================================================
+ * DOM 讀取、驗證與畫面更新
+ * 純計分邏輯（calcRiskNeed / calcRiskTakingAbility / calcBehavioralTolerance /
+ * calcOverconfidence / integrateFinalType / calcRadarAxes）已抽到 scoring.js，
+ * 供本頁與 Node 測試腳本共用，避免同一套規則存在兩個副本。
+ * =================================================================== */
+const REQUIRED_FIELDS = [
+  { id: 'p1_age', tab: 1, type: 'value' },
+  { id: 'p1_income', tab: 1, type: 'value' },
+  { id: 'p1_assets', tab: 1, type: 'value' },
+  { id: 'p1_horizon', tab: 1, type: 'value' },
+  { id: 'p1_goal', tab: 1, type: 'value' },
+  { id: 'p1_risktol', tab: 1, type: 'radio' },
+  { id: 'p1_riskpref', tab: 1, type: 'radio' },
+  { id: 'p2_composure', tab: 2, type: 'radio' },
+  { id: 'p2_perception', tab: 2, type: 'radio' },
+  { id: 'p2_anxiety', tab: 2, type: 'radio' },
+  { id: 'p2_herding', tab: 2, type: 'radio' },
+  { id: 'p2_exp_self', tab: 2, type: 'radio' },
+  { id: 'p2_quiz1', tab: 2, type: 'value' },
+  { id: 'p2_quiz2', tab: 2, type: 'value' },
+  { id: 'p3_cashflow', tab: 3, type: 'value' },
+  { id: 'p3_emergency', tab: 3, type: 'radio' },
+  { id: 'p3_debt', tab: 3, type: 'value' },
+  { id: 'p3_liquidity', tab: 3, type: 'radio' }
+];
+
+function getRadioValue(name) {
+  const el = document.querySelector('input[name="' + name + '"]:checked');
+  return el ? el.value : '';
+}
+
+function validateForm() {
+  for (const f of REQUIRED_FIELDS) {
+    const val = f.type === 'radio' ? getRadioValue(f.id) : document.getElementById(f.id).value;
+    if (val === '' || val === null || val === undefined) return f;
+  }
+  return null;
+}
+
+let radarChartInstance = null;
+
+function handleAnalyze() {
+  const missing = validateForm();
+  const alertBox = document.getElementById('missingAlert');
+  if (missing) {
+    switchTab(missing.tab);
+    alertBox.style.display = 'block';
+    alertBox.textContent = '請完整填寫所有題目後再按下 Analyze My Profile（目前有題目尚未作答）';
+    document.getElementById('results').style.display = 'none';
+    return;
+  }
+  alertBox.style.display = 'none';
+
+  // 讀取原始欄位值
+  const growthPct = Number(document.getElementById('p1_goal').value);
+  const horizon = document.getElementById('p1_horizon').value;
+  const riskTolerance = Number(getRadioValue('p1_risktol'));
+  const riskPreference = Number(getRadioValue('p1_riskpref'));
+
+  const composure = Number(getRadioValue('p2_composure'));
+  const perception = Number(getRadioValue('p2_perception'));
+  const anxiety = Number(getRadioValue('p2_anxiety'));
+  const herding = Number(getRadioValue('p2_herding'));
+  const expSelf = Number(getRadioValue('p2_exp_self'));
+  const quiz1 = document.getElementById('p2_quiz1').value === 'correct';
+  const quiz2 = document.getElementById('p2_quiz2').value === 'correct';
+  const correctCount = (quiz1 ? 1 : 0) + (quiz2 ? 1 : 0);
+  const financialKnowledge = { 0: 1, 1: 3, 2: 5 }[correctCount];
+
+  const cashflow = Number(document.getElementById('p3_cashflow').value);
+  const emergencyFund = getRadioValue('p3_emergency') === 'yes';
+  const debtLevel = Number(document.getElementById('p3_debt').value);
+  const liquidityHigh = getRadioValue('p3_liquidity') === 'high';
+
+  // 外部資源是否充足：收支有結餘或打平 + 有緊急預備金 + 負債比 <30%（debtLevel 0 或 1）
+  const resourceOk = (cashflow >= 1) && emergencyFund && (debtLevel <= 1);
+
+  // 三因子計分
+  const needCat = calcRiskNeed(growthPct);
+  const abilityCat = calcRiskTakingAbility(horizon, liquidityHigh, resourceOk);
+  const toleranceResult = calcBehavioralTolerance({
+    riskTolerance, riskPreference, riskPerception: perception,
+    riskComposure: composure, investingExperience: expSelf, financialKnowledge
+  });
+  const overconfidence = calcOverconfidence(expSelf, financialKnowledge);
+  const finalResult = integrateFinalType(needCat, abilityCat, toleranceResult.category);
+
+  const radarData = calcRadarAxes({
+    growthPct, horizon, liquidityHigh, resourceOk,
+    toleranceTotal: toleranceResult.total,
+    cashflow, emergencyFund, debtLevel,
+    overconfidence, anxiety, composure, perception, herding
+  });
+
+  renderResults({ needCat, abilityCat, toleranceResult, finalResult, radarData });
+}
+
+const CAT_LABEL = { LOW: '低', MODERATE: '中', HIGH: '高' };
+const TYPE_CLASS = { 1: 'conservative', 2: 'moderate', 3: 'aggressive' };
+
+function renderResults({ needCat, abilityCat, toleranceResult, finalResult, radarData }) {
+  document.getElementById('results').style.display = 'block';
+
+  document.getElementById('needValue').textContent = CAT_LABEL[needCat] + '（' + needCat + '）';
+  document.getElementById('needValue').className = 'value ' + needCat;
+  document.getElementById('abilityValue').textContent = CAT_LABEL[abilityCat] + '（' + abilityCat + '）';
+  document.getElementById('abilityValue').className = 'value ' + abilityCat;
+  document.getElementById('toleranceValue').textContent = CAT_LABEL[toleranceResult.category] + '（' + toleranceResult.category + '）';
+  document.getElementById('toleranceValue').className = 'value ' + toleranceResult.category;
+  document.getElementById('toleranceScore').textContent = toleranceResult.total + ' 分';
+
+  const banner = document.getElementById('typeBanner');
+  banner.className = 'type-banner ' + TYPE_CLASS[finalResult.finalVal];
+  document.getElementById('typeName').textContent = finalResult.type;
+
+  const alertArea = document.getElementById('alertArea');
+  alertArea.innerHTML = '';
+  if (finalResult.redFlag) {
+    const div = document.createElement('div');
+    div.className = 'alert-box';
+    div.textContent = '⚠ 您的投資目標所需風險（Risk Need）高於目前的財務風險承受能力（Risk-Taking Ability）。建議重新檢視投資目標、拉長投資期限、提高儲蓄，或降低目標金額，而不是直接承擔超出承受能力的風險。';
+    alertArea.appendChild(div);
+  }
+  if (finalResult.lowToleranceWarning) {
+    const div = document.createElement('div');
+    div.className = 'alert-box warn';
+    div.textContent = '提醒：您的行為性風險容忍度（Behavioral Loss Tolerance）低於目前建議的配置水準。正式決策前，建議先進行風險溝通與投資教育，確認自己能承受對應的市場波動，而不是只看數字配置。';
+    alertArea.appendChild(div);
+  }
+
+  const ctx = document.getElementById('radarChart').getContext('2d');
+  const labels = ['風險需求', '風險承受能力', '行為容忍度', '財務能力', '過度自信', '焦慮指數', '損失反應', '從眾傾向'];
+  if (radarChartInstance) radarChartInstance.destroy();
+  radarChartInstance = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Dynamic Investor Risk Profile',
+        data: radarData,
+        backgroundColor: 'rgba(47,111,176,0.2)',
+        borderColor: 'rgba(47,111,176,1)',
+        pointBackgroundColor: 'rgba(47,111,176,1)'
+      }]
+    },
+    options: {
+      scales: { r: { min: 0, max: 100, ticks: { stepSize: 20 } } },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+
+</body>
+</html>

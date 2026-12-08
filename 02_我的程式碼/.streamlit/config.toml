@@ -1,0 +1,18 @@
+# Streamlit 儀表板的主題：和獨立網頁（site/）同一套顏色。在「02_我的程式碼」資料夾執行 streamlit 才會讀到。
+[theme]
+base = "light"
+primaryColor = "#1B2631"
+backgroundColor = "#F6F8F9"
+secondaryBackgroundColor = "#EAEEF1"
+textColor = "#1B2631"
+borderColor = "#DCE2E7"
+baseRadius = "8px"
+font = "sans-serif"
+
+[server]
+port = 8791          # 8765 留給 CEO 儀表板
+headless = true
+address = "127.0.0.1"   # 只讓這台電腦連得到
+
+[browser]
+gatherUsageStats = false

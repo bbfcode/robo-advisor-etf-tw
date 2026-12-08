@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Black-Litterman 互動視覺化</title>
+<style>
+:root{--bg:#fafaf7;--fg:#222;--mute:#5d6166;--card:#fff;--line:#dcdcd6;--grey:#9a9a9a;--blue1:#7fb0dc;--blue2:#1f4e79;--red:#c0504d;--gold:#d4a72c;--ok:#2a7f62}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1d20;--fg:#ececec;--mute:#b0b4b8;--card:#25282c;--line:#3b3e43;--grey:#8c8c8c;--blue1:#5b8fc0;--blue2:#9cc3ec;--red:#e08a86;--gold:#e0b84c;--ok:#5cc3a0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 -apple-system,"PingFang TC","Noto Sans TC",sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:22px 16px 70px}
+h1{font-size:26px;margin:.2em 0 .1em;line-height:1.35}
+h2{font-size:19px;margin:0 0 .35em}
+.meta{color:var(--mute);font-size:14px;margin:.1em 0 .6em}
+.foot{color:var(--mute);font-size:13px;margin-top:.8em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:.6em 0 0}
+button{font:inherit;font-size:15px;padding:7px 14px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--blue2)}
+button.pri{background:var(--blue2);border-color:var(--blue2);color:#fff}
+@media (prefers-color-scheme:dark){button.pri{color:#111}}
+.step{display:inline-block;width:1.7em;height:1.7em;border-radius:50%;background:var(--blue2);color:#fff;text-align:center;line-height:1.7em;font-size:14px;margin-right:.45em}
+@media (prefers-color-scheme:dark){.step{color:#111}}
+.expl{color:var(--mute);font-size:15px;margin:.2em 0 .7em}
+.row{display:grid;grid-template-columns:minmax(150px,230px) 1fr 76px;gap:6px 12px;align-items:center;margin:.55em 0}
+.row label{font-size:15px}.row output{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{width:100%}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:600;font-size:14px}
+.view{border-top:1px dashed var(--line);padding-top:12px;margin-top:12px}
+.view:first-of-type{border-top:none;padding-top:0;margin-top:0}
+.sent{font-size:17px;font-weight:600;margin:.1em 0}
+.gap{font-size:15px;color:var(--mute)}
+.say{background:rgba(42,127,98,.10);border-left:4px solid var(--ok);border-radius:6px;padding:10px 14px;margin:.8em 0;font-size:16px}
+.warn{background:rgba(192,80,77,.10);border-left:4px solid var(--red);border-radius:6px;padding:10px 14px;margin:.8em 0;font-size:15px}
+.leg{font-size:14px;color:var(--mute);margin:.3em 0}.leg span{display:inline-block;margin-right:14px}.leg i{display:inline-block;width:11px;height:11px;margin-right:5px;border-radius:2px;vertical-align:-1px}
+svg text{fill:var(--fg);font-size:12px}
+details{margin:.4em 0}summary{cursor:pointer;font-weight:600}
+dl{margin:.4em 0}dt{font-weight:700;margin-top:.7em}dd{margin:.1em 0 0 0;color:var(--mute);font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.two{grid-template-columns:1fr}.row{grid-template-columns:1fr 70px}.row input{grid-column:1/3}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Black-Litterman：市場先驗 + 我的觀點</h1>
+  <div class="meta">5 檔台灣 ETF（0050、0056、00646、00635U、00757）· 日資料 2018-12 ～ 2026-09 · 單位：年化超額報酬（扣除定存 1.7%）</div>
+  <div class="presets">
+    <button class="pri" id="p-reset">預設</button>
+    <button id="p-none">無觀點</button>
+    <button id="p-hi">信心全高</button>
+    <button id="p-lo">信心全低</button>
+  </div>
+</header>
+
+<section class="card">
+  <h2><span class="step">1</span>市場先驗 Π</h2>
+  <div class="row"><label for="delta" title="市場風險趨避係數：越大，市場要求的報酬越高">δ</label><input id="delta" type="range" min="1" max="5" step="0.1" value="2.5"><output id="o_delta"></output></div>
+  <div id="priorTable"></div>
+</section>
+
+<section class="card">
+  <h2><span class="step">2</span>觀點與信心</h2>
+  <div id="views"></div>
+  <details><summary>τ、Ω</summary>
+    <div class="row"><label for="tau" title="先驗不確定性尺度">τ</label><input id="tau" type="range" min="0.01" max="0.2" step="0.01" value="0.05"><output id="o_tau"></output></div>
+    <label title="Ω 隨 τ 換算時，τ 會被抵銷；固定 Ω 才看得到 τ 的作用"><input type="checkbox" id="fixOmega"> 固定 Ω（以 τ = 0.05 換算）</label>
+    <div id="omegaTable"></div>
+  </details>
+</section>
+
+<section class="card">
+  <h2><span class="step">3</span>後驗與配置</h2>
+  <div id="summary"></div>
+  <div class="two">
+    <div><b>預期超額報酬（%）</b><div class="leg" id="leg1"></div><div id="chart1"></div></div>
+    <div><b>配置（%，無限制）</b><div class="leg" id="leg2"></div><div id="chart2"></div></div>
+  </div>
+  <div class="warn" id="mvoWarn"></div>
+  <details><summary>數字表</summary><div id="numTable"></div></details>
+  <div class="foot">配置為無限制理論解（允許放空、借錢）。作業採用的不放空、單檔 ≤ 40% 版本見說明文件。市場權重 = 5 檔 ETF 基金規模比例；δ、τ、信心為假設；觀點為示範，非預測。</div>
+</section>
+</div>
+
+<script>
+const DATA = __DATA__;
+// ================= 純計算（和 Python robo_core/black_litterman.py 一一對應，用 Node 與 Python 比對過）=================
+const BL = (() => {
+  const matvec = (A, v) => A.map(r => r.reduce((s, a, j) => s + a * v[j], 0));
+  const matmul = (A, B) => A.map(r => B[0].map((_, j) => r.reduce((s, a, k) => s + a * B[k][j], 0)));
+  const T = A => A[0].map((_, j) => A.map(r => r[j]));
+  function solve(A, B) {                      // 高斯消去（部分選主元）解 A X = B，B 為矩陣
+    const n = A.length, m = B[0].length;
+    const M = A.map((r, i) => r.concat(B[i]));
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      [M[c], M[p]] = [M[p], M[c]];
+      for (let r = c + 1; r < n; r++) { const f = M[r][c] / M[c][c]; for (let k = c; k < n + m; k++) M[r][k] -= f * M[c][k]; }
+    }
+    const X = Array.from({ length: n }, () => Array(m).fill(0));
+    for (let j = 0; j < m; j++) for (let i = n - 1; i >= 0; i--) {
+      let s = M[i][n + j]; for (let k = i + 1; k < n; k++) s -= M[i][k] * X[k][j]; X[i][j] = s / M[i][i];
+    }
+    return X;
+  }
+  const col = v => v.map(x => [x]);
+  const flat = X => X.map(r => r[0]);
+  const implied = (S, w, d) => matvec(S, w).map(x => d * x);
+  function omegaFrom(P, S, tau, conf) {
+    const PS = matmul(matmul(P, S.map(r => r.map(x => x * tau))), T(P));
+    return P.map((_, k) => P.map((_, l) => k === l ? PS[k][k] * (1 / conf[k] - 1) : 0));
+  }
+  function posterior(S, Pi, P, Q, Om, tau) {
+    if (P.length === 0) return Pi.slice();
+    const tS = S.map(r => r.map(x => x * tau));
+    const A = matmul(matmul(P, tS), T(P)).map((r, i) => r.map((x, j) => x + Om[i][j]));
+    const diff = Q.map((q, k) => q - matvec(P, Pi)[k]);
+    const g = flat(solve(A, col(diff)));      // (PτΣPᵀ+Ω)⁻¹(Q−PΠ)
+    const adj = matvec(tS, matvec(T(P), g));
+    return Pi.map((x, i) => x + adj[i]);
+  }
+  const weights = (S, mu, d) => flat(solve(S, col(mu))).map(x => x / d);
+  return { implied, omegaFrom, posterior, weights, matvec, matmul, T };
+})();
+if (typeof module !== 'undefined') module.exports = { BL, DATA };
+
+// ================= 介面 =================
+if (typeof document !== 'undefined') (function () {
+  const N = DATA.names, n = N.length, S = DATA.Sigma, wm = DATA.w_mkt, rf = DATA.rf;
+  const muHist = DATA.mu.map(x => x - rf);
+  const state = {}; const $ = id => document.getElementById(id);
+  const pct = (x, d = 1) => (x * 100).toFixed(d);
+  const sgn = (x, d = 1) => (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(d);
+  const confWord = c => c.toFixed(2);
+  function init() {
+    state.delta = 2.5; state.tau = 0.05; state.fix = false;
+    state.views = DATA.views.map(v => ({ on: true, Q: v.Q, conf: v.conf }));
+    $('delta').value = state.delta; $('tau').value = state.tau; $('fixOmega').checked = false;
+  }
+  function buildViews() {
+    $('views').innerHTML = DATA.views.map((v, k) => `<div class="view">
+      <label class="sent"><input type="checkbox" data-k="${k}" class="von" checked> ${v.name}</label>
+      <div class="row"><label title="你認為的年化超額報酬">Q</label><input type="range" class="q" data-k="${k}" min="-10" max="15" step="0.5"><output id="oq${k}"></output></div>
+      <div class="row"><label title="信心越高，Ω 越小，結果越靠近你的觀點">信心</label><input type="range" class="c" data-k="${k}" min="0.05" max="0.95" step="0.05"><output id="oc${k}" style="font-size:13px"></output></div>
+      <div class="gap" id="gap${k}"></div></div>`).join('');
+    document.querySelectorAll('.von').forEach(e => e.onchange = () => { state.views[+e.dataset.k].on = e.checked; render(); });
+    document.querySelectorAll('.q').forEach(e => e.oninput = () => { state.views[+e.dataset.k].Q = +e.value / 100; render(); });
+    document.querySelectorAll('.c').forEach(e => e.oninput = () => { state.views[+e.dataset.k].conf = +e.value; render(); });
+  }
+  function syncSliders() {
+    state.views.forEach((v, k) => { document.querySelector(`.q[data-k="${k}"]`).value = v.Q * 100; document.querySelector(`.c[data-k="${k}"]`).value = v.conf; document.querySelector(`.von[data-k="${k}"]`).checked = v.on; });
+  }
+  function bars(id, series, labels, colors, fmt) {
+    const W = 460, H = 250, p = { l: 38, r: 6, t: 14, b: 26 }, all = series.flat();
+    let lo = Math.min(0, ...all), hi = Math.max(0, ...all); if (hi - lo < 1e-9) hi = lo + 1;
+    const y = v => p.t + (hi - v) / (hi - lo) * (H - p.t - p.b), gw = (W - p.l - p.r) / labels.length, bw = gw * 0.8 / series.length;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">`;
+    for (let t = 0; t <= 4; t++) { const v = lo + (hi - lo) * t / 4; s += `<line x1="${p.l}" x2="${W - p.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${p.l - 4}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`; }
+    s += `<line x1="${p.l}" x2="${W - p.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--fg)" stroke-width="1"/>`;
+    labels.forEach((lb, i) => {
+      series.forEach((ser, j) => { const x = p.l + i * gw + gw * 0.1 + j * bw, v = ser[i], y0 = y(0), y1 = y(v);
+        s += `<rect x="${x}" y="${Math.min(y0, y1)}" width="${bw - 1}" height="${Math.max(0.5, Math.abs(y1 - y0))}" fill="${colors[j]}"/>`; });
+      s += `<text x="${p.l + i * gw + gw / 2}" y="${H - 8}" text-anchor="middle">${lb}</text>`;
+    });
+    $(id).innerHTML = s + '</svg>';
+  }
+  const legend = (id, names, colors) => $(id).innerHTML = names.map((nm, i) => `<span><i style="background:${colors[i]}"></i>${nm}</span>`).join('');
+  function compute() {
+    const act = state.views.map((v, k) => ({ ...v, k })).filter(v => v.on);
+    const P = act.map(v => DATA.views[v.k].P), Q = act.map(v => v.Q);
+    const Pi = BL.implied(S, wm, state.delta);
+    let Om;
+    if (act.length === 0) Om = [];
+    else if (state.fix) Om = BL.omegaFrom(P, S, 0.05, act.map(v => v.conf));
+    else Om = BL.omegaFrom(P, S, state.tau, act.map(v => v.conf));
+    const mu = BL.posterior(S, Pi, P, Q, Om, state.tau);
+    return { act, P, Q, Pi, Om, mu };
+  }
+  function render() {
+    $('o_delta').textContent = state.delta.toFixed(1); $('o_tau').textContent = state.tau.toFixed(2);
+    const { act, P, Q, Pi, Om, mu } = compute();
+    const piP = act.length ? BL.matvec(P, Pi) : [];
+    state.views.forEach((v, k) => {
+      $('oq' + k).textContent = pct(v.Q) + '%'; $('oc' + k).textContent = confWord(v.conf);
+      const i = act.findIndex(x => x.k === k);
+      $('gap' + k).textContent = v.on && i >= 0 ? `市場 ${pct(piP[i])}% → 觀點 ${pct(v.Q)}%（差 ${sgn(v.Q - piP[i])} 個百分點）` : '已關閉';
+      ['q', 'c'].forEach(cl => document.querySelector(`.${cl}[data-k="${k}"]`).disabled = !v.on);
+    });
+    const wBL = BL.weights(S, mu, state.delta), wMVO = BL.weights(S, muHist, state.delta);
+    $('priorTable').innerHTML = `<table><tr><th>資產</th><th title="5 檔 ETF 基金規模比例">市場權重 %</th><th title="Π = δ Σ w">先驗 Π %</th><th title="2018-12～2026-09 歷史平均（多頭樣本）">歷史平均 %</th></tr>${N.map((x, i) => `<tr><td>${x}</td><td>${pct(wm[i])}</td><td>${pct(Pi[i], 2)}</td><td>${pct(muHist[i], 1)}</td></tr>`).join('')}</table>`;
+    $('omegaTable').innerHTML = act.length ? `<table><tr><th>觀點</th><th>Q − PΠ（百分點）</th><th>Ω</th></tr>${act.map((v, i) => `<tr><td>${DATA.views[v.k].name}</td><td>${sgn(Q[i] - piP[i], 2)}</td><td>${Om[i][i].toExponential(2)}</td></tr>`).join('')}</table>` : '';
+    // 白話摘要
+    const diff = mu.map((x, i) => x - Pi[i]);
+    const iMax = diff.map(Math.abs).indexOf(Math.max(...diff.map(Math.abs)));
+    let sum;
+    if (!act.length) sum = '無觀點：後驗 = 先驗，配置 = 市場權重';
+    else sum = `最大調整：<b>${N[iMax]}</b> 報酬 ${pct(Pi[iMax])}% → <b>${pct(mu[iMax])}%</b>（${sgn(diff[iMax])}），配置 ${pct(wm[iMax], 0)}% → <b>${pct(wBL[iMax], 0)}%</b>`;
+    $('summary').innerHTML = `<div class="say">${sum}</div>`;
+    legend('leg1', ['歷史平均', '先驗 Π', '後驗 μ_BL'], ['var(--grey)', 'var(--blue1)', 'var(--blue2)']);
+    bars('chart1', [muHist.map(x => x * 100), Pi.map(x => x * 100), mu.map(x => x * 100)], N, ['var(--grey)', 'var(--blue1)', 'var(--blue2)'], v => v.toFixed(0));
+    legend('leg2', ['市場權重', 'BL', 'MVO（歷史平均）'], ['var(--grey)', 'var(--blue2)', 'var(--red)']);
+    bars('chart2', [wm.map(x => x * 100), wBL.map(x => x * 100), wMVO.map(x => x * 100)], N, ['var(--grey)', 'var(--blue2)', 'var(--red)'], v => v.toFixed(0));
+    const lev = x => x.filter(v => v < 0).reduce((s, v) => s - v, 0) + Math.max(0, x.reduce((s, v) => s + v, 0) - 1);
+    $('mvoWarn').innerHTML = `放空 / 槓桿總量：MVO <b>${pct(lev(wMVO), 0)}%</b>（最大單檔 ${pct(Math.max(...wMVO), 0)}%）· BL <b>${pct(lev(wBL), 0)}%</b>`;
+    $('numTable').innerHTML = `<table><tr><th>資產</th><th>歷史平均 %</th><th>先驗 Π %</th><th>後驗 μ_BL %</th><th>調整量</th><th>市場權重 %</th><th>BL 配置 %</th><th>MVO 配置 %</th></tr>${N.map((x, i) => `<tr><td>${x}</td><td>${pct(muHist[i], 2)}</td><td>${pct(Pi[i], 2)}</td><td>${pct(mu[i], 2)}</td><td>${sgn(mu[i] - Pi[i], 2)}</td><td>${pct(wm[i])}</td><td>${pct(wBL[i])}</td><td>${pct(wMVO[i])}</td></tr>`).join('')}</table>`;
+  }
+  $('delta').oninput = e => { state.delta = +e.target.value; render(); };
+  $('tau').oninput = e => { state.tau = +e.target.value; render(); };
+  $('fixOmega').onchange = e => { state.fix = e.target.checked; render(); };
+  $('p-reset').onclick = () => { init(); syncSliders(); render(); };
+  $('p-none').onclick = () => { state.views.forEach(v => v.on = false); syncSliders(); render(); };
+  $('p-hi').onclick = () => { state.views.forEach(v => { v.on = true; v.conf = 0.9; }); syncSliders(); render(); };
+  $('p-lo').onclick = () => { state.views.forEach(v => { v.on = true; v.conf = 0.1; }); syncSliders(); render(); };
+  init(); buildViews(); syncSliders(); render();
+})();
+</script>
+</body>
+</html>
