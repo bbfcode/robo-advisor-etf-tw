@@ -43,7 +43,7 @@ Streamlit 儀表板          顧問現場操作、改參數    02_我的程式�
 
 ## 執行
 
-需要 Python 3.9 與 Node（對照測試用）。
+需要 Python 3.9～3.12 與 Node（對照測試用）。
 
 ```bash
 pip install -r requirements.txt

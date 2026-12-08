@@ -8,14 +8,14 @@ jobs:
   unittest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.9"
+          python-version: "3.12"        # 開發用 3.9；GitHub 的 Ubuntu 26.04 已沒有 3.9，3.12 是固定版本套件都支援的最新版
           cache: pip
-      - uses: actions/setup-node@v4        # 問卷計分的 Python／JavaScript 對照測試要用 Node
+      - uses: actions/setup-node@v7        # 問卷計分的 Python／JavaScript 對照測試要用 Node
         with:
-          node-version: "20"
+          node-version: "24"
       - run: pip install -r requirements.txt
       - name: 全部測試
         working-directory: 02_我的程式碼
