@@ -1,5 +1,7 @@
 # ETF 理財機器人（robo-advisor-etf-tw）
 
+[![tests](https://github.com/bbfcode/robo-advisor-etf-tw/actions/workflows/tests.yml/badge.svg)](https://github.com/bbfcode/robo-advisor-etf-tw/actions/workflows/tests.yml)
+
 用 5 檔臺灣上市 ETF，把「問卷 → 風險趨避係數 → 最適配置 → 風險檢查 → 樣本外回測 → 再平衡 → 真實帳本與成本」做成一條可以重現的流程。大學「理財機器人」課程的期末作品。
 
 這個期末作品把一學期的四個作業整合成同一套系統，並逐項改進：
