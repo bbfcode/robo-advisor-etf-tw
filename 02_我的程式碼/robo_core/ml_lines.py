@@ -15,6 +15,7 @@ ML 兩條線（第二版；設計與轉正規則見 docs/預先登記_ML兩條�
     （特徵月份 s < t）；λ 用時間序列交叉驗證；樹模型參數事先寫死，從不看樣本外結果調整。
 """
 import warnings
+import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field, replace
 
@@ -294,7 +295,8 @@ def walk_forward(mo, target, shuffle_seed=None, workers=1, start=OOS_START):
     ts = oos_index(mo, start)
     jobs = [(target, X, y, t, shuffle_seed) for t in ts]
     if workers > 1:
-        with ProcessPoolExecutor(workers) as ex:
+        # 一律用 spawn（macOS 預設）：Linux 預設 fork 會複製已啟動的 OpenMP 執行緒，XGBoost／LightGBM 在子行程會卡死
+        with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn")) as ex:
             res = list(ex.map(_month_job, jobs, chunksize=4))
     else:
         res = [_month_job(j) for j in jobs]

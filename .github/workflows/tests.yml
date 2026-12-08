@@ -7,6 +7,7 @@ on:
 jobs:
   unittest:
     runs-on: ubuntu-latest
+    timeout-minutes: 30                  # 本機約 1 分鐘、GitHub 約 5 分鐘；卡住就停，不要跑到 6 小時
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

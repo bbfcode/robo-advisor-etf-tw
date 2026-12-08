@@ -12,6 +12,7 @@ ML 兩條線的完整報告（設計與轉正規則：docs/預先登記_ML兩條
 """
 import argparse
 import json
+import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -183,7 +184,7 @@ def main(argv=None):
     perm = None
     if a.perm > 0:
         print(f"置換檢定 {a.perm} 次（{a.workers} 個行程）…", flush=True)
-        with ProcessPoolExecutor(a.workers, initializer=_init, initargs=(ctx,)) as ex:
+        with ProcessPoolExecutor(a.workers, initializer=_init, initargs=(ctx,), mp_context=multiprocessing.get_context("spawn")) as ex:
             perm = pd.DataFrame(list(ex.map(_perm, range(1, a.perm + 1))))
         write(perm, out / "置換檢定.csv")
 
