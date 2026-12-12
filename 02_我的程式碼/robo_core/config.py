@@ -7,17 +7,17 @@ from pathlib import Path
 CODE_DIR = Path(__file__).resolve().parent.parent                 # 02_我的程式碼
 PROJECT_DIR = CODE_DIR.parent                                     # projects/理財機器人
 HW3_OUT = PROJECT_DIR / "03_我的產出結果/作業三_輸出"
-BONUS_OUT = PROJECT_DIR / "03_我的產出結果/期末加分模組_輸出"
+BONUS_OUT = PROJECT_DIR / "03_我的產出結果/優化與加分項目_輸出"
 FINAL_OUT = PROJECT_DIR / "03_我的產出結果/期末作品_輸出"           # run_backtest.py 的預設輸出（一鍵重現）
 # 價格資料（2018-12-06 到 2026-09-30，yfinance 調整後收盤價）
-# 期末作品用「已驗證」版：逐日和證交所官方收盤比對過，修正兩處錯誤（見 期末加分模組/資料/清理價格資料.py）。
-DATA_FILE = CODE_DIR / "期末加分模組/資料/adj_close_verified.csv"
+# 期末作品用「已驗證」版：逐日和證交所官方收盤比對過，修正兩處錯誤（見 優化與加分項目/資料/清理價格資料.py）。
+DATA_FILE = CODE_DIR / "優化與加分項目/資料/adj_close_verified.csv"
 KNOWN_PRICE_ISSUES = {}                                           # 已驗證版沒有已知問題；出現任何問題，測試就紅
 # 作業二、三繳交時用的原始版：原樣保留，只給「重現作業三繳交結果」的迴歸測試用（同樣的輸入才能證明同樣的輸出）
 HW3_DATA_FILE = HW3_OUT / "adj_close_clean.csv"
 HW3_KNOWN_PRICE_ISSUES = {"零報酬日": ["2026-07-10"],              # 證交所颱風休市，檔案卻有一列（價格抄前一天）
                           "疑似舊報價日": ["2024-01-15"]}          # 正常交易日，但 4 檔抓到前一天的報價（報酬被算到隔天）
-HOLDINGS_FILE = CODE_DIR / "期末加分模組/資料/etf_holdings_snapshot.csv"
+HOLDINGS_FILE = CODE_DIR / "優化與加分項目/資料/etf_holdings_snapshot.csv"
 SCORING_JS = CODE_DIR / "作業一_投資人風險輪廓問卷/scoring.js"     # 作業一的網頁計分（對照測試用）
 
 TICKERS = {
@@ -64,7 +64,7 @@ LIGHTS = {
 
 
 # ---------------------------------------------------------------- Black-Litterman（期末作品把作業四接進核心）
-AUM_FILE = CODE_DIR / "期末加分模組/資料/etf_aum_snapshot.csv"   # 5 檔 ETF 基金規模（市場權重 = 規模比例，近似市場組合）
+AUM_FILE = CODE_DIR / "優化與加分項目/資料/etf_aum_snapshot.csv"   # 5 檔 ETF 基金規模（市場權重 = 規模比例，近似市場組合）
 BL_MARKET_DELTA = 2.5   # 市場的風險趨避係數 δ（假設，不是客戶的 A）。Π = δΣw_mkt 描述「市場」，客戶自己的 A 只用在最後求配置
 BL_HIST_DELTA = 7.5     # 用 2016 年以來的歷史報酬反推出的「市場」風險趨避約 7–8（多頭樣本）；客戶的 A 區間（3–30）就是依這個尺度校準的
 # 客戶 A → BL 用的 A：以市場 δ 為中心縮放。A 剛好等於歷史尺度的市場 δ（7.5）的客戶，在 BL 下會持有市場組合（A_BL = 2.5）。

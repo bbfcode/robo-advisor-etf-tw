@@ -20,9 +20,9 @@ tco.py        持有總成本：ETF 內扣費用（只揭露，不重扣）＋�
 ../dashboard/app.py    Streamlit 儀表板：`python3 -m streamlit run dashboard/app.py`（http://127.0.0.1:8791；需 `pip3 install --user streamlit`）
 ../export_site.py ＋ ../site/  獨立網頁：75 種輪廓預先算好成 JSON，瀏覽器只用作業一 scoring.js 計分與查表
 registry.py   註冊表：新增預期報酬來源或分析模組，不必改既有程式（見「新作業怎麼加進來」）
-tests/        這裡的測試數以 `python3 -m unittest discover` 輸出為準（目前 208 個）
+tests/        這裡的測試數以 `python3 -m unittest discover` 輸出為準（目前 209 個）
 ../run_backtest.py   一鍵重現：固定資料與參數，輸出回測、交易紀錄、週轉率與 manifest（SHA-256），`--check` 逐檔比對
-../期末加分模組/資料/清理價格資料.py  由作業三原始價格檔產生已驗證價格檔（逐日對證交所官方收盤與除權息：刪 1 天、補 3 天、修 19 筆日報酬）
+../優化與加分項目/資料/清理價格資料.py  由作業三原始價格檔產生已驗證價格檔（逐日對證交所官方收盤與除權息：刪 1 天、補 3 天、修 19 筆日報酬）
 ml_views.py   機器學習形成 BL 觀點：特徵工程、Lasso／Ridge（numpy 自寫）、時間序列 CV、歷史校準 Q 與 Ω、逐月回測、置換檢定
 ../ml_report.py  第一版 ML 觀點的表與圖（已由兩條線取代，說明書 8.1 引用它的診斷）
 ml_data.py    機器學習延伸訓練資料：證交所 2004 起（MI_INDEX、STOCK_DAY、TWT49U 自己還原）、代理指數、FRED、央行定存；不連網重建

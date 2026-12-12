@@ -1,0 +1,11 @@
+﻿特徵,財經理由
+rev_1m,近 1 個月報酬：短期反轉（Jegadeesh 1990；論文 Table 1 的 1 個月報酬）
+mom_3m,3 個月動能（跳過最近 1 個月）
+mom_6m,6 個月動能（跳過最近 1 個月）
+mom_12m,12 個月動能（跳過最近 1 個月；Jegadeesh & Titman 1993）
+vol_3m,近 3 個月年化波動：低波動異常
+dvol_3m,近 3 個月下行波動：投資人更在意下跌（論文 Table 1 的 downside volatility）
+beta_6m,對 5 檔等權組合的 β（近 6 個月）：低 β 異常（Frazzini & Pedersen 2014）
+mdd_6m,近 6 個月最大回撤：近期受傷程度
+high_52w,距 52 週高點的距離（George & Hwang 2004；論文 Table 1 的 52-week-high proximity）
+ma_gap,價格相對 200 日均線的偏離：趨勢

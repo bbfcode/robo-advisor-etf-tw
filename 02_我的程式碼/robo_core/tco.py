@@ -1,7 +1,7 @@
 """
 持有總成本（TCO）：一位客戶照建議持有這個組合，一年實際花掉多少錢。
 
-    內扣費用   ETF 每天從淨值扣掉的經理費、保管費等（期末加分模組/資料/ETF費用率.csv，附出處）。
+    內扣費用   ETF 每天從淨值扣掉的經理費、保管費等（優化與加分項目/資料/ETF費用率.csv，附出處）。
                已經反映在 ETF 價格裡，所以回測報酬「已經扣過」：這裡只揭露金額，不再從報酬扣一次。
                用真實帳本每天各檔市值 × 費用率 ÷ 252 估算；費用率用最新一年（2025）套用整段期間。
     交易成本   真實帳本實際付出的手續費與證交稅（robo_core.ledger）。
@@ -14,7 +14,7 @@ import pandas as pd
 from . import config
 from .config import TRADING_DAYS
 
-EXPENSE_FILE = config.CODE_DIR / "期末加分模組/資料/ETF費用率.csv"
+EXPENSE_FILE = config.CODE_DIR / "優化與加分項目/資料/ETF費用率.csv"
 
 
 def expense_ratios(path=EXPENSE_FILE):

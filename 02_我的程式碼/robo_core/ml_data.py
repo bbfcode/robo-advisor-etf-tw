@@ -27,7 +27,7 @@ import pandas as pd
 
 from . import config
 
-ML_DIR = config.CODE_DIR / "期末加分模組/資料/ML訓練資料"
+ML_DIR = config.CODE_DIR / "優化與加分項目/資料/ML訓練資料"
 RAW = ML_DIR / "原始"
 OUT_RETURNS = ML_DIR / "日報酬_延伸.csv"
 OUT_MACRO = ML_DIR / "市場線索_日.csv"

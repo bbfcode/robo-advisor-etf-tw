@@ -71,7 +71,7 @@ class VerifiedPriceFile(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import importlib.util
-        spec = importlib.util.spec_from_file_location("clean_prices", config.CODE_DIR / "期末加分模組/資料/清理價格資料.py")
+        spec = importlib.util.spec_from_file_location("clean_prices", config.CODE_DIR / "優化與加分項目/資料/清理價格資料.py")
         cls.cleaner = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.cleaner)
         cls.raw = pd.read_csv(config.HW3_DATA_FILE, index_col=0, parse_dates=True)
