@@ -1,7 +1,6 @@
 """服務層（儀表板的計算）與稽核的測試：確保儀表板顯示的數字等於前面各模組已驗證過的結果。"""
 import copy
 import datetime as dt
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,9 +10,10 @@ import pandas as pd
 
 from robo_core import analytics, audit, config, market, profiling, service
 
-# 已發表的 CSV 是在 macOS（Accelerate 數值函式庫）算的：在 macOS 上要求到小數 9／12 位；
-# 其他系統（例如 GitHub 的 Linux，OpenBLAS）最佳化收斂的最後幾位會不同（實測差約 3e-9），放寬到 6 位，仍遠小於報告顯示的精度
-STRICT = sys.platform == "darwin"
+# 已發表的 CSV 是在 macOS 25 算的。換作業系統或系統升級時，數學函式庫（Accelerate、OpenBLAS）的捨入不同，
+# 最佳化收斂的最後幾位會變（實測：GitHub 的 Linux 差約 3e-9、macOS 27 差約 4e-9）。所以和已發表結果比到小數第 7 位，
+# 仍遠細於報告顯示的精度；同一台電腦重跑必須逐位元相同，由 test_run_backtest 另外檢查。
+PLACES = 7
 
 TODAY = dt.date(2026, 11, 6)
 INV = profiling.SIM_INVESTORS
@@ -42,15 +42,15 @@ class Service(unittest.TestCase):
         for nm, rec in self.hw3_recs().items():
             for _, r in rec["oos"].iterrows():
                 s = saved[(saved["投資人"] == nm) & (saved["方案"] == key[r["方案"]])].iloc[0]
-                self.assertAlmostEqual(r["Sharpe"], s["Sharpe"], places=9 if STRICT else 6, msg=f"{nm} {r['方案']}")
-                self.assertAlmostEqual(r["年化報酬"], s["年化報酬"], places=9 if STRICT else 6)
+                self.assertAlmostEqual(r["Sharpe"], s["Sharpe"], places=PLACES, msg=f"{nm} {r['方案']}")
+                self.assertAlmostEqual(r["年化報酬"], s["年化報酬"], places=PLACES)
 
     def test_stress_matches_published_csv(self):
         saved = pd.read_csv(config.BONUS_OUT / "stress_historical.csv", encoding="utf-8-sig")
         for nm, rec in self.hw3_recs().items():
             for _, r in rec["stress"]["hist"].iterrows():
                 s = saved[(saved["投資人"] == nm) & (saved["窗口"] == r["窗口"])].iloc[0]
-                self.assertAlmostEqual(r["報酬"], s["報酬"], places=12 if STRICT else 6)
+                self.assertAlmostEqual(r["報酬"], s["報酬"], places=PLACES)
 
     def test_weights_valid_and_flags(self):
         for nm, rec in self.recs.items():

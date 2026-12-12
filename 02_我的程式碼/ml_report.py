@@ -1,5 +1,6 @@
 """
-ML 觀點報告：產生說明書第 8 章用的全部表與圖（固定種子，可重現）。
+第一版 ML 觀點報告（ml_views.py：5 檔、價格特徵、Lasso）：產生全部表與圖（固定種子，可重現）。
+已由兩條線（ml_lines_report.py）取代；說明書 8.1 引用這一版的診斷，保留做紀錄。
 
     /usr/bin/python3 ml_report.py                 # 置換檢定 100 次（約 15 分鐘）
     /usr/bin/python3 ml_report.py --perm 20       # 快速版

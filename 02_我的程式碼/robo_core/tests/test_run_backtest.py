@@ -4,6 +4,7 @@
   - 輸出的交易紀錄 = 服務層直接算出的交易紀錄（腳本只寫檔，不另外算）
   - manifest 的價格檔指紋 = 實際資料檔的 SHA-256，且不含執行時間
   - check() 抓得到被改過或缺少的檔案（變異檢查：比對機制本身要能失敗）
+  - compare() 只放過捨入差距（換電腦時），真的改動一定抓到
 """
 import hashlib
 import json
@@ -77,6 +78,29 @@ class RunBacktest(unittest.TestCase):
             (c / "manifest.json").rename(c / "manifest.bak")        # 缺一個檔、多一個檔（不刪檔，改名就好）
             self.assertEqual(run_backtest.check(c, self.a), ["manifest.bak", "manifest.json", "摘要.csv"])
 
+
+    def test_compare_tolerates_rounding_but_not_real_changes(self):
+        """換電腦時數學函式庫的捨入差距（相對 1e-9）算相同；改掉一個數字（0. → 0.9）一定要抓到"""
+        import shutil
+        with tempfile.TemporaryDirectory() as d:
+            c = Path(d) / "c"
+            shutil.copytree(self.a, c)
+            f = c / run_backtest.short_name(list(profiling.SIM_INVESTORS)[0]) / "樣本外績效.csv"
+            df = pd.read_csv(f, encoding="utf-8-sig")
+            df["Sharpe"] = df["Sharpe"] * (1 + 1e-9)
+            df.to_csv(f, index=False, encoding="utf-8-sig")
+            bad, close = run_backtest.compare(c, self.a)
+            self.assertEqual(bad, [])
+            self.assertEqual(list(close), [f.relative_to(c).as_posix()])
+            self.assertLess(close[f.relative_to(c).as_posix()], 1e-8)
+            df["Sharpe"] = df["Sharpe"] + 0.01
+            df.to_csv(f, index=False, encoding="utf-8-sig")
+            self.assertEqual(run_backtest.compare(c, self.a)[0], [f.relative_to(c).as_posix()])
+            t = c / run_backtest.short_name(list(profiling.SIM_INVESTORS)[0]) / "交易紀錄.csv"
+            g = pd.read_csv(t, encoding="utf-8-sig", dtype={"標的": str})
+            g.loc[0, "標的"] = "0056"                                     # 文字欄不同：不是捨入
+            g.to_csv(t, index=False, encoding="utf-8-sig")
+            self.assertIn(t.relative_to(c).as_posix(), run_backtest.compare(c, self.a)[0])
 
     def test_git_commit_alone_does_not_break_check(self):
         """沒有 git 的資料夾（例如從公開 repo 下載的 zip）commit 是 null；只差這一欄仍算相同，其他欄位改了就要抓到"""

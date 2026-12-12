@@ -3,7 +3,7 @@
 
     /usr/bin/python3 run_backtest.py                      # 輸出到預設資料夾
     /usr/bin/python3 run_backtest.py --out 某資料夾
-    /usr/bin/python3 run_backtest.py --check 之前的輸出資料夾   # 重跑一次，逐檔比對是否完全相同
+    /usr/bin/python3 run_backtest.py --check 之前的輸出資料夾   # 重跑一次逐檔比對：同一台電腦要逐位元相同；換電腦只容許捨入差距
 
 輸出（每位模擬客戶一個子資料夾）：
     manifest.json        資料檔 SHA-256 指紋、資料期間、模型版本、git commit、全部參數、套件版本
@@ -162,6 +162,42 @@ def check(new_dir, old_dir):
     return sorted(f for f in set(new) | set(old) if new.get(f) != old.get(f))
 
 
+# 跨電腦容許的差距：|新 − 舊| ≤ TOL × max(1, |舊|)。同一台電腦重跑要求逐位元相同（check）；
+# 換作業系統或系統升級時，數學函式庫（macOS Accelerate、Linux OpenBLAS）的捨入不同，會在小數點後第 8 位以後出現差異。
+TOL = 1e-6
+
+
+def numeric_gap(new_file, old_file):
+    """兩個 CSV 只差數字的捨入時，回傳最大相對差距；欄位、列數、文字或空值位置不同就回傳 None（真的不一樣）"""
+    try:
+        x, y = (pd.read_csv(f, encoding="utf-8-sig") for f in (new_file, old_file))
+    except (ValueError, OSError, UnicodeDecodeError):
+        return None
+    if list(x.columns) != list(y.columns) or x.shape != y.shape:
+        return None
+    num = [c for c in x.columns if pd.api.types.is_numeric_dtype(x[c]) and pd.api.types.is_numeric_dtype(y[c])]
+    if not x.drop(columns=num).equals(y.drop(columns=num)):
+        return None
+    a, b = x[num].to_numpy(float), y[num].to_numpy(float)
+    if not np.array_equal(np.isnan(a), np.isnan(b)):
+        return None
+    ok = ~np.isnan(b)
+    return float((np.abs(a - b)[ok] / np.maximum(1.0, np.abs(b[ok]))).max(initial=0.0))
+
+
+def compare(new_dir, old_dir):
+    """先逐位元比對；不同的 CSV 再看是不是只差捨入。回傳 (真的不同的檔案, {只差捨入的檔案: 最大相對差距})"""
+    bad, close = [], {}
+    for f in check(new_dir, old_dir):
+        n, o = Path(new_dir) / f, Path(old_dir) / f
+        gap = numeric_gap(n, o) if f.endswith(".csv") and n.exists() and o.exists() else None
+        if gap is not None and gap <= TOL:
+            close[f] = gap
+        else:
+            bad.append(f)
+    return bad, close
+
+
 def main(argv=None):
     args = parse_args(argv)
     if args.check:
@@ -171,11 +207,17 @@ def main(argv=None):
     print(f"已輸出到：{out}")
     print(pd.read_csv(out / "摘要.csv", encoding="utf-8-sig").to_string(index=False))
     if args.check:
-        diff = check(out, args.check)
-        if diff:
-            print("✗ 與", args.check, "不同的檔案：", *diff, sep="\n  ")
+        bad, close = compare(out, args.check)
+        if bad:
+            print("✗ 與", args.check, "不同的檔案：", *bad, sep="\n  ")
             sys.exit(1)
-        print(f"✓ 與 {args.check} 逐檔完全相同（SHA-256）")
+        if close:
+            print(f"✓ 與 {args.check} 的數字相同：{len(close)} 個檔案只在小數點後很多位不同"
+                  f"（最大相對差距 {max(close.values()):.1e}，容許 {TOL:.0e}），其餘逐位元相同（SHA-256）")
+            print("  原因：不同作業系統或系統版本的數學函式庫捨入方式不同；交易紀錄與結論不受影響。")
+            print("  只差捨入的檔案：", *close, sep="\n    ")
+        else:
+            print(f"✓ 與 {args.check} 逐檔完全相同（SHA-256）")
         g = [json.loads((x / "manifest.json").read_text(encoding="utf-8")).get(GIT_KEY) for x in (out, args.check)]
         if g[0] != g[1]:
             print(f"  （程式碼版本不同：這次 {g[0]}、比對對象 {g[1]}；結果相同）")
