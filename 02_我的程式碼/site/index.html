@@ -18,11 +18,13 @@
   <ol>
     <li><a href="#q" data-station="q">填問卷</a></li>
     <li><a href="#alloc" data-station="alloc">配置</a></li>
+    <li><a href="#method" data-station="method">方法</a></li>
     <li><a href="#lights" data-station="lights">體檢</a></li>
-    <li class="weather-only" hidden><a href="#weather" data-station="weather">天氣</a></li>
     <li><a href="#book" data-station="book">存摺</a></li>
+    <li><a href="#rebal" data-station="rebal">再平衡</a></li>
+    <li><a href="#vs" data-station="vs">跟 0050 比</a></li>
+    <li class="weather-only" hidden><a href="#weather" data-station="weather">波動預測</a></li>
     <li><a href="#cost" data-station="cost">成本</a></li>
-    <li><a href="#how" data-station="how">怎麼做到的</a></li>
   </ol>
 </nav>
 
@@ -91,30 +93,39 @@
     <p class="note" id="figures-note"></p>
   </section>
 
+  <section id="method" class="station wrap" aria-labelledby="method-title">
+    <h2 id="method-title">方法：馬可維茲的平均數－變異數最佳化</h2>
+    <p class="note">在 5 檔 ETF 和定存之間，找出「預期報酬 − A ÷ 2 × 變異數」最大的比例。A 越大的人越在意波動，點就落在越左下方。</p>
+    <div class="method">
+      <figure class="frontier-fig">
+        <svg id="frontier" viewBox="0 0 640 420" role="img" aria-labelledby="frontier-cap"></svg>
+        <figcaption id="frontier-cap"></figcaption>
+      </figure>
+      <dl class="facts">
+        <dt>用的方法</dt>
+        <dd>馬可維茲（Markowitz, 1952）平均數－變異數。曲線是作業二的效率前緣，挑點的規則是作業三的效用最大化。</dd>
+        <dt>兩個修正</dt>
+        <dd>預期報酬先做 Bayes–Stein 收縮（Jorion, 1986），不把某一檔過去的好運當成未來；單檔上限 40%，每年換手不超過 30%。</dd>
+        <dt>有沒有用機器學習</dt>
+        <dd id="ml-verdict">有做兩條線（預測報酬、預測波動），照事先寫好的規則判定都沒有通過，所以正式配置沒有用機器學習。</dd>
+        <dt>Black–Litterman</dt>
+        <dd>作業四的 BL 在顧問儀表板可以切換；歷史上沒有當時的觀點可以回測，所以不當預設。</dd>
+      </dl>
+    </div>
+    <ol class="line-steps">
+      <li><b>問卷 → 風險類型與 A</b><span>三個面向（需要多少報酬、承擔得起多少、心裡受得了多少）整合成保守／穩健／積極，再換算成風險趨避係數 A。</span></li>
+      <li><b>預期報酬與風險</b><span>用歷史資料估計，再往所有 ETF 的共同平均收縮（Bayes–Stein）。</span></li>
+      <li><b>最佳化配置</b><span>單一 ETF 不超過 40%，剩下放定存（臺灣銀行一年期 1.70%）；每年換手不超過 30%。</span></li>
+      <li><b>只用當時看得到的資料回測</b><span>2021 年起每年重新配置一次，每一年都只用那一年以前的資料，不偷看未來。</span></li>
+      <li><b>偏離 5 個百分點才調回來</b><span>任何一檔偏離目標超過 5 個百分點才交易，減少不必要的手續費。</span></li>
+      <li><b>真實帳本</b><span>證交所收盤價、整數股、手續費 0.1425%、賣出證交稅 0.1%、現金股利、0050 一拆四，逐筆記帳。</span></li>
+    </ol>
+  </section>
+
   <section id="lights" class="station wrap" aria-labelledby="lights-title">
     <h2 id="lights-title">體檢：五個燈</h2>
     <p class="note">任何一個燈亮紅，整體就是紅燈。門檻與出處寫在每一列下方。</p>
     <ul class="lamps" id="lamps"></ul>
-  </section>
-
-  <section id="weather" class="station band sky" aria-labelledby="weather-title" hidden>
-    <div class="wrap">
-      <h2 id="weather-title">下個月的天氣預報</h2>
-      <p class="note" id="wx-sub"></p>
-      <div class="wx-now">
-        <svg class="wx-icon" id="wx-icon" viewBox="0 0 96 96" aria-hidden="true">
-          <g class="sun"><circle cx="48" cy="48" r="18"/><g class="rays"><path d="M48 14v10M48 72v10M14 48h10M72 48h10M24 24l7 7M65 65l7 7M24 72l7-7M65 31l7-7"/></g></g>
-          <g class="rain"><path class="cloud" d="M28 58a14 14 0 0 1 3-27.7A18 18 0 0 1 66 34a12 12 0 0 1 2 24z"/><path class="drops" d="M36 66l-4 10M50 66l-4 10M64 66l-4 10"/></g>
-        </svg>
-        <div><p class="wx-word" id="wx-word"></p><p class="wx-say" id="wx-say"></p></div>
-      </div>
-      <div class="forecast" id="forecast"></div>
-      <div class="chart-wrap wx-track">
-        <div class="chart-key"><span class="k-fc">上個月底的預測</span><span class="k-act">實際</span><span>0050 每月年化波動，2016 起全部是樣本外</span></div>
-        <div id="wx-chart" class="chart small" aria-label="0050 波動：預測與實際"></div>
-      </div>
-      <p class="note" id="wx-honest"></p>
-    </div>
   </section>
 
   <section id="book" class="station band passbook" aria-labelledby="book-title">
@@ -145,6 +156,70 @@
     </div>
   </section>
 
+  <section id="rebal" class="station wrap" aria-labelledby="rebal-title">
+    <h2 id="rebal-title">再平衡：偏離 5 個百分點就調回來</h2>
+    <p class="note" id="rebal-sub"></p>
+    <div class="figures" id="rebal-stats"></div>
+    <div class="chips pick" id="rebal-pick" role="group" aria-label="選一檔 ETF"></div>
+    <div class="chart-wrap">
+      <div class="chart-key"><span class="k-w">實際比重</span><span class="k-tgt">目標</span><span class="k-band">目標 ±5 個百分點（警戒線）</span><span class="k-trig">偏離觸發調整</span><span class="k-year">每年換新目標</span></div>
+      <div id="rebal-chart" class="chart" aria-label="實際比重與目標"></div>
+    </div>
+    <p class="note" id="rebal-foot"></p>
+  </section>
+
+  <section id="vs" class="station wrap" aria-labelledby="vs-title">
+    <h2 id="vs-title">跟全部買 0050 比</h2>
+    <p class="verdict" id="vs-verdict"></p>
+    <table class="cmp" id="vs-table">
+      <thead><tr><th scope="col">做法</th><th scope="col" class="num">年化報酬</th><th scope="col" class="num">年化波動</th><th scope="col" class="num">Sharpe</th><th scope="col" class="num">最大回撤</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="note" id="vs-note"></p>
+    <h3 class="sub">逐年</h3>
+    <div class="years" id="vs-years" role="img"></div>
+    <h3 class="sub">為什麼輸：台積電</h3>
+    <div class="tsmc">
+      <svg id="tsmc-chart" viewBox="0 0 640 260" role="img" aria-labelledby="tsmc-cap"></svg>
+      <p class="note" id="tsmc-cap"></p>
+    </div>
+    <ul class="why" id="vs-why"></ul>
+  </section>
+
+  <section id="weather" class="station band sky" aria-labelledby="weather-title" hidden>
+    <div class="wrap">
+      <h2 id="weather-title">波動預測：下個月會晃多大</h2>
+      <p class="note" id="wx-sub"></p>
+      <div class="wx-now">
+        <svg class="wx-icon" id="wx-icon" viewBox="0 0 96 96" aria-hidden="true">
+          <g class="sun"><circle cx="48" cy="48" r="18"/><g class="rays"><path d="M48 14v10M48 72v10M14 48h10M72 48h10M24 24l7 7M65 65l7 7M24 72l7-7M65 31l7-7"/></g></g>
+          <g class="rain"><path class="cloud" d="M28 58a14 14 0 0 1 3-27.7A18 18 0 0 1 66 34a12 12 0 0 1 2 24z"/><path class="drops" d="M36 66l-4 10M50 66l-4 10M64 66l-4 10"/></g>
+        </svg>
+        <div><p class="wx-word" id="wx-word"></p><p class="wx-say" id="wx-say"></p></div>
+      </div>
+      <div class="forecast" id="forecast"></div>
+      <p class="note wx-honest" id="wx-honest"></p>
+
+      <h3 class="sub">預測跟得上嗎？</h3>
+      <p class="note">老師看到的問題：舊的預測每個月底才更新一次，整條線比實際慢一拍。改成每天更新後，延遲少了將近一半。</p>
+      <div class="chips pick" id="vol-pick" role="group" aria-label="選一檔 ETF"></div>
+      <div class="chart-wrap">
+        <div class="chart-key"><span class="k-now">當下的實際波動</span><span class="k-old">舊：每月更新（ML 風險線）</span><span class="k-new">新：每天更新（EWMA λ=0.94）</span></div>
+        <div id="vol-chart" class="chart" aria-label="波動：預測與實際"></div>
+      </div>
+      <div class="figures speed" id="vol-score"></div>
+      <p class="note">灰線是「當下的實際波動」：當天前後各 10 個交易日的實際波動，只拿來對照，預測本身只用當天以前的資料。延遲是預測線要往左挪幾天才和灰線最吻合；EWMA 是越近的日子權重越大的移動平均（RiskMetrics 的 λ=0.94，事先選定）。延遲不可能變成 0：突然的大跌發生前，價格資料裡沒有線索。準度也不是全面變好：用另一個指標（log 誤差平方）看，舊的每月更新反而略好（5 檔平均 0.162 vs 0.173），因為每天更新反應快，也比較容易追著短期雜訊跑。</p>
+
+      <h3 class="sub">配置時估的年波動 vs 實際</h3>
+      <p class="note" id="vol-annual-sub"></p>
+      <table class="cmp" id="vol-annual">
+        <thead><tr><th scope="col">年</th><th scope="col" class="num">配置時估（全部歷史，方案 D 用的）</th><th scope="col" class="num">只看最近一年</th><th scope="col" class="num">實際</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="note" id="vol-annual-foot"></p>
+    </div>
+  </section>
+
   <section id="cost" class="station wrap" aria-labelledby="cost-title">
     <h2 id="cost-title">成本：一年實際花掉多少</h2>
     <p class="cost-line" id="cost-line"></p>
@@ -154,18 +229,6 @@
       <thead><tr><th scope="col">ETF</th><th scope="col" class="num">一年費用率</th><th scope="col">資料</th></tr></thead>
       <tbody></tbody>
     </table>
-  </section>
-
-  <section id="how" class="station wrap" aria-labelledby="how-title">
-    <h2 id="how-title">怎麼做到的</h2>
-    <ol class="line-steps">
-      <li><b>問卷 → 風險類型與 A</b><span>三個面向（需要多少報酬、承擔得起多少、心裡受得了多少）整合成保守／穩健／積極，再換算成風險趨避係數 A。</span></li>
-      <li><b>預期報酬與風險</b><span>用歷史資料估計，再往所有 ETF 的共同平均收縮（Bayes–Stein），避免把某一檔過去幾年的好運當成未來。</span></li>
-      <li><b>最佳化配置</b><span>在單一 ETF 不超過 40% 的限制下，找出讓「預期報酬 − A ÷ 2 × 變異數」最大的組合，剩下放定存（臺灣銀行一年期 1.70%）；每年換手不超過 30%。</span></li>
-      <li><b>只用當時看得到的資料回測</b><span>2021 年起每年重新配置一次，每一年都只用那一年以前的資料，不偷看未來。</span></li>
-      <li><b>偏離 5 個百分點才調回來</b><span>任何一檔偏離目標超過 5 個百分點才交易，減少不必要的手續費。</span></li>
-      <li><b>真實帳本</b><span>證交所收盤價、整數股、手續費 0.1425%、賣出證交稅 0.1%、現金股利、0050 一拆四，逐筆記帳。</span></li>
-    </ol>
   </section>
 </main>
 

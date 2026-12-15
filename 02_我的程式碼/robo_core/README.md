@@ -20,7 +20,7 @@ tco.py        持有總成本：ETF 內扣費用（只揭露，不重扣）＋�
 ../dashboard/app.py    Streamlit 儀表板：`python3 -m streamlit run dashboard/app.py`（http://127.0.0.1:8791；需 `pip3 install --user streamlit`）
 ../export_site.py ＋ ../site/  獨立網頁：75 種輪廓預先算好成 JSON，瀏覽器只用作業一 scoring.js 計分與查表
 registry.py   註冊表：新增預期報酬來源或分析模組，不必改既有程式（見「新作業怎麼加進來」）
-tests/        這裡的測試數以 `python3 -m unittest discover` 輸出為準（目前 209 個）
+tests/        這裡的測試數以 `python3 -m unittest discover` 輸出為準（目前 219 個）
 ../run_backtest.py   一鍵重現：固定資料與參數，輸出回測、交易紀錄、週轉率與 manifest（SHA-256），`--check` 逐檔比對
 ../優化與加分項目/資料/清理價格資料.py  由作業三原始價格檔產生已驗證價格檔（逐日對證交所官方收盤與除權息：刪 1 天、補 3 天、修 19 筆日報酬）
 ml_views.py   機器學習形成 BL 觀點：特徵工程、Lasso／Ridge（numpy 自寫）、時間序列 CV、歷史校準 Q 與 Ω、逐月回測、置換檢定
@@ -29,6 +29,9 @@ ml_data.py    機器學習延伸訓練資料：證交所 2004 起（MI_INDEX、S
 ml_lines.py   ML 兩條線（設計見 docs/預先登記_ML兩條線.md）：報酬線（4 模型＋合併版 → BL 觀點）、風險線（預測波動 → 移到定存，不加槓桿）
 ../ml_lines_report.py  兩條線的完整報告、置換檢定與轉正判定
 ../產生說明書結果章.py  說明書第 6 章由回測輸出產生（test_manual 檢查沒過期）
+benchmark.py  跟全部買 0050 比：同波動的 0050＋定存、逐年報酬、0050 對台積電的連動（斜率、R²）、0050 長期紀錄
+vol_forecast.py  波動預測反應有多快：每月更新 vs 每天更新（EWMA）的延遲與準度、配置時估的年波動 vs 實際
+../對照報告.py  上面兩個模組的報告（說明書 6.5、8.8），輸出到 期末作品_輸出/0050對照與波動預測/
 ```
 
 ## 怎麼用

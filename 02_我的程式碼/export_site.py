@@ -9,7 +9,11 @@ service.build_from_profile、rebalance.simulate、ledger.run、tco.summarize 算
 
     site/data/meta.json          ETF 名稱與代表色、費用率與出處、問卷題目、示範客戶、紅綠燈門檻、資料期間、比較基準
     site/data/p/<類型>-<總分>.json  每一種輪廓的配置、紅綠燈（和配置有關的 3 項）、樣本外績效、真實帳本交易與淨值、TCO
-    site/data/ml.json            ML 風險線的「天氣預報」（只有 ml_lines_report.py 的輸出存在時才產生；網頁沒有這個檔就不顯示天氣區）
+    site/data/ml.json            ML 風險線的「天氣預報」（只有 ml_lines_report.py 的輸出存在時才產生；網頁沒有這個檔就不顯示天氣區），
+                                 以及對照報告.py 的波動預測延遲（每月更新 vs 每天更新）、配置時估的年波動 vs 實際
+    meta.json 的 method          效率前緣（方案 D 的 μ、Σ，單檔上限 40%）、切點、最小變異、各 ETF 位置
+    meta.json 的 vs0050          全部買 0050 的同期間績效、台積電連動（對照報告.py）、0050 長期紀錄
+    p/*.json 的 vs0050、rebal     同樣波動的 0050＋定存、逐年報酬；每週實際權重與再平衡事件
 
 問卷計分在瀏覽器做（site/js/scoring.js 是作業一的同一份檔案），tests/test_site_parity.py 用 Node 比對瀏覽器與 Python。
 輸出不含執行時間，同樣的程式與資料重跑，檔案逐位元相同。
@@ -23,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from robo_core import config, ledger, market, profiling, rebalance, service, tco  # noqa: E402
+from robo_core import analytics, benchmark, config, ledger, market, optimize, profiling, rebalance, service, tco  # noqa: E402
 
 SITE = Path(__file__).resolve().parent / "site"
 TODAY = "2026-10-01"                                  # 和 run_backtest 相同：資料截止日的隔天，結果不隨執行日期改變
@@ -44,6 +48,7 @@ def profile_for(final, tol):
 
 
 ML_OUT = config.FINAL_OUT / "ML兩條線"
+REPORT = config.FINAL_OUT / "0050對照與波動預測"          # 對照報告.py 的輸出
 
 
 def ml_forecast(md):
@@ -87,7 +92,31 @@ def ml_meta(wx):
         "r2_vs_naive": r(vq.loc["合併版（正式）", "相對naive的R2"], 4),
         "corr": r(vq.loc["合併版（正式）", "相關係數"], 4),
         "sharpe_naive": r(rv.loc["下個月＝本月（naive 對照）", "4位客戶平均Sharpe"], 4),
+        "tracks": {c: [[d, r(a, 4), r(b, 4)] for d, a, b in zip(fc.index, fc[f"預測_{c}"], fc[f"實際_{c}"])] for c in codes},
+        **vol_speed(codes),
     }
+
+
+def vol_speed(codes):
+    """對照報告.py 的波動預測延遲：每日序列（當下實際、ML 每月更新、EWMA 每日更新）、各檔延遲與準度、年波動估計 vs 實際"""
+    f = REPORT / "每日波動預測.csv"
+    if not f.exists():
+        return {}
+    dv = pd.read_csv(f, encoding="utf-8-sig", index_col=0)
+    ev = pd.read_csv(REPORT / "波動預測_延遲與準度.csv", encoding="utf-8-sig", dtype={"ETF": str})
+    ann = pd.read_csv(REPORT / "年波動_估計vs實際_ETF.csv", encoding="utf-8-sig", dtype={"ETF": str})
+    keep = dv.dropna(how="all")
+    pick = {"ml": "ML 風險線（每月更新）", "ewma": "EWMA λ=0.94（每日更新）", "fast": "EWMA λ=0.90（每日更新）"}
+    ev = ev.set_index(["ETF", "預測方法"])
+    return {"speed": {
+        "dates": list(keep.index),
+        "series": {c: {k: [r(x, 3) for x in keep[f"{c}_{col}"]] for k, col in
+                       (("now", "當下實際"), ("ml", "ML每月更新"), ("ewma", "EWMA每日更新"))} for c in codes},
+        "score": {c: {k: {"lag": int(ev.loc[(c, m), "延遲（交易日）"]), "corr": r(ev.loc[(c, m), "相關係數"], 3)}
+                      for k, m in pick.items()} for c in codes},
+        "annual": {c: [[int(x["年"]), r(x["估計_全部歷史（方案D）"], 4), r(x["估計_近一年"], 4), r(x["實際"], 4)]
+                       for _, x in ann[ann["ETF"] == c].iterrows()] for c in codes},
+    }}
 
 
 def one(md, final, tol, closes, divs, wx=None):
@@ -98,6 +127,11 @@ def one(md, final, tol, closes, divs, wx=None):
     oos = rec["oos"].set_index("方案")
     nav = book["daily"]["淨值"]
     tr = book["trades"]
+    dD = rec["oos_daily"][config.DEFAULT_METHOD]
+    r0050 = md.returns["0050.TW"].loc[dD.index]
+    cmp = benchmark.compare(dD, r0050).set_index("做法")
+    mix = cmp.loc["同樣波動的 0050＋定存"]
+    yr = benchmark.yearly({"you": dD, "0050": r0050})
     return {
         "type": final, "tol": tol, "A": r(rec["profile"]["A"], 4),
         "weights": [r(w) for w in rec["alloc"]["w6"]],
@@ -112,8 +146,34 @@ def one(md, final, tol, closes, divs, wx=None):
         "nav": [[d.strftime("%Y-%m-%d"), r(v, 0)] for d, v in nav.items()],
         "reconcile": {k: r(v) if isinstance(v, float) else v for k, v in ledger.reconcile(book, sim, NAV0).items()},
         "tco": {k: r(v, 2) for k, v in tco.summarize(book).items()},
+        "vs0050": {"mix_w": r(mix["0050比例"], 4), "mix": {k: r(mix[k]) for k in ("年化報酬", "年化波動", "Sharpe", "最大回撤")},
+                   "years": [[int(y), r(a), r(b)] for y, a, b in zip(yr.index, yr["you"], yr["0050"])]},
+        "rebal": rebal_view(book, tr, rec["targets"], sim),
         **({"weather_k": r(weather_k(rec, wx, md), 4)} if wx else {}),
     }
+
+
+def rebal_view(book, tr, targets, sim):
+    """再平衡畫面：每週最後一個交易日的實際權重（再加上每個交易日與它的前一天，讓調整前後看得到），以及每次調整的原因"""
+    daily = book["daily"]
+    codes = config.SHORT
+    w = daily[[f"{c}_市值" for c in codes]].div(daily["淨值"], axis=0)
+    w.columns = codes
+    days = pd.DatetimeIndex(daily.index)
+    trade_days = pd.DatetimeIndex(sorted(set(pd.to_datetime(tr.loc[tr["買賣"] != "股利", "日期"]))))
+    weekly = pd.Series(days, index=days).groupby(days.to_period("W")).max()
+    before = [days[days.get_loc(d) - 1] for d in trade_days if days.get_loc(d) > 0]
+    keep = days[days.isin(set(weekly) | set(trade_days) | set(before))]
+    ev = []
+    for d, g in tr[tr["買賣"] != "股利"].groupby("日期"):
+        why = g["原因"].iloc[0]
+        kind = "init" if why == "初始建倉" else "annual" if "年度" in why else "band"
+        ev.append([str(d)[:10], kind, why])
+    return {"dates": [d.strftime("%Y-%m-%d") for d in keep],
+            "w": [[r(x, 4) for x in row] for row in w.loc[keep].values],
+            "events": ev, "band": BAND,
+            "n_band": sum(e[1] == "band" for e in ev), "n_annual": sum(e[1] == "annual" for e in ev),
+            "turnover": r(rebalance.turnover_summary(sim, COST)["單邊週轉率（年）"], 4)}
 
 
 def meta(md, closes):
@@ -139,7 +199,38 @@ def meta(md, closes):
                       for k, t, o in profiling.QUESTIONS],
         "demo": {name: ans for name, ans in profiling.SIM_INVESTORS.items()},
         "benchmark_0050": [[d.strftime("%Y-%m-%d"), r(v, 0)] for d, v in nav0050.items()],
+        "method": method_meta(md),
+        "vs0050": vs0050_meta(md),
     }
+
+
+def method_meta(md):
+    """效率前緣（作業二）：方案 D 的 μ（Bayes-Stein 收縮）與 Σ、單檔上限 40%；網頁把每位客戶的配置點在旁邊"""
+    md_d = market.bayes_stein(md)[0]
+    f = optimize.efficient_frontier(md_d, cap=config.WEIGHT_CAP, points=40)
+    vol = np.sqrt(np.diag(md_d.Sigma))
+    return {"frontier": [[r(v, 4), r(x, 4)] for v, x in zip(f["f_vol"], f["f_ret"])],
+            "tangency": [r(md_d.vol(f["w_tan"]), 4), r(md_d.ret(f["w_tan"]), 4)],
+            "mvp": [r(md_d.vol(f["w_mvp"]), 4), r(md_d.ret(f["w_mvp"]), 4)],
+            "etfs": [[c, r(v, 4), r(m, 4)] for c, v, m in zip(config.SHORT, vol, md_d.mu)],
+            "cap": config.WEIGHT_CAP, "turnover": config.TURNOVER_LIMIT}
+
+
+def vs0050_meta(md):
+    """全部買 0050 的同期間績效、台積電連動與目前權重、0050 長期紀錄（後兩項來自對照報告.py）"""
+    r0050 = md.returns["0050.TW"].loc[str(service.FIRST_TEST_YEAR):]
+    snap = pd.read_csv(analytics.HOLDINGS_FILE, encoding="utf-8-sig", dtype={"ETF": str, "代碼": str})
+    tsmc = snap[(snap["ETF"] == "0050") & (snap["代碼"] == "2330")].iloc[0]
+    out = {"buyhold": {k: r(v) for k, v in analytics.metrics(r0050, config.RF).items()},
+           "tsmc_weight": r(tsmc["權重%"] / 100, 4), "tsmc_weight_date": str(tsmc["資料日期"])}
+    if (REPORT / "台積電連動.csv").exists():
+        link = pd.read_csv(REPORT / "台積電連動.csv", encoding="utf-8-sig")
+        out["tsmc"] = [[int(x["年"]), r(x["斜率β"], 3), r(x["R2"], 3), r(x["0050年化波動"], 3), r(x["台積電年化波動"], 3)]
+                       for _, x in link.iterrows()]
+        s = json.loads((REPORT / "摘要.json").read_text(encoding="utf-8"))["0050長期"]
+        out["long"] = {"from": s["起日"], "mdd": r(s["最大回撤"], 4), "peak": s["高點日"], "trough": s["低點日"],
+                       "y2008": r(s["每年報酬"]["2008"], 4)}
+    return out
 
 
 def dump(obj, path):

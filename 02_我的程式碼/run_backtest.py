@@ -136,7 +136,7 @@ def run(args):
     return out
 
 
-OTHER_REPORTS = ("ML觀點", "ML兩條線")   # 同一個輸出資料夾裡、由其他腳本（ml_report.py、ml_lines_report.py）寫的子資料夾
+OTHER_REPORTS = ("ML觀點", "ML兩條線", "0050對照與波動預測")   # 同一個輸出資料夾裡、由其他腳本（ml_report.py、ml_lines_report.py、對照報告.py）寫的子資料夾
 
 
 GIT_KEY = "程式碼版本(git)"
