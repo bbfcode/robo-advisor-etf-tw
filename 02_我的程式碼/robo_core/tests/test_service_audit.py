@@ -31,7 +31,8 @@ class Service(unittest.TestCase):
         """用作業三當時的原始價格檔重算（只給「和已發表 CSV 比對」的測試用）"""
         if cls._hw3 is None:
             md = market.load_market(config.HW3_DATA_FILE)
-            cls._hw3 = {fn.split("（")[0]: service.build(a, md=md, today=TODAY) for fn, a in INV.items()}
+            # 已發表的 CSV 是方案 D 當預設時算的（2026-12-16 前），所以這裡明確用方案 D 重算
+            cls._hw3 = {fn.split("（")[0]: service.build(a, "D", md=md, today=TODAY) for fn, a in INV.items()}
         return cls._hw3
 
     def test_matches_published_estimation_results(self):
@@ -40,7 +41,7 @@ class Service(unittest.TestCase):
         saved = pd.read_csv(config.BONUS_OUT / "est_compare_metrics.csv", encoding="utf-8-sig")
         key = {"S": "A 基準（樣本平均）", "D": "D 收縮＋限換手 30%（預先決定）", "E": "E 只看風險（完全收縮）"}
         for nm, rec in self.hw3_recs().items():
-            for _, r in rec["oos"].iterrows():
+            for _, r in rec["oos"][rec["oos"]["方案"].isin(list(key))].iterrows():   # 風險平價是之後加的，不在已發表的表裡
                 s = saved[(saved["投資人"] == nm) & (saved["方案"] == key[r["方案"]])].iloc[0]
                 self.assertAlmostEqual(r["Sharpe"], s["Sharpe"], places=PLACES, msg=f"{nm} {r['方案']}")
                 self.assertAlmostEqual(r["年化報酬"], s["年化報酬"], places=PLACES)
@@ -64,8 +65,10 @@ class Service(unittest.TestCase):
 
     def test_lin_tsmc_light(self):
         l = {x["項目"]: x for x in self.recs["林同學"]["lights"]}
-        self.assertEqual(l["單一股票集中度"]["燈號"], "紅")                    # 台積電 23.5% > 20%
+        self.assertEqual(l["單一股票集中度"]["燈號"], "黃")                    # 風險平價：台積電 10.6%（> 10% 黃）
         self.assertIn("台積電", l["單一股票集中度"]["數值"])
+        d = service.build(INV["林同學（22 歲，大學生）"], "D", md=self.md, today=TODAY, with_oos=False)
+        self.assertEqual({x["項目"]: x["燈號"] for x in d["lights"]}["單一股票集中度"], "紅")   # 原本的方案 D：23.5% > 20%
 
     def test_data_freshness_uses_today(self):
         di = self.recs["王阿姨"]["data_info"]

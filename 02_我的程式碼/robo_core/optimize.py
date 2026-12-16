@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-from .config import RF, WEIGHT_CAP
+from .config import LAUNCH_YEAR, RF, WEIGHT_CAP
 
 SUM1 = {"type": "eq", "fun": lambda w: w.sum() - 1.0}            # 權重加總 = 1
 NO_LEVERAGE = {"type": "ineq", "fun": lambda w: 1.0 - w.sum()}   # Σw ≤ 1：不借錢，剩下放定存
@@ -72,11 +72,64 @@ def optimal_portfolio(md, A, cap=WEIGHT_CAP, rf=RF):
     return w, cash, md.ret(w) + cash * rf, md.vol(w)
 
 
-def a_sweep(md, A_grid, cap=WEIGHT_CAP, rf=RF):
-    """A 的敏感度：對每個 A 重新求解，回傳每檔權重、定存、報酬、波動的表"""
+def risk_parity(md, cap=WEIGHT_CAP):
+    """
+    風險平價（反波動加權，naive risk parity）：每檔權重 ∝ 1 ÷ 該檔波動，波動越大的放越少；不需要預測報酬。
+    超過單檔上限 cap 的部分平均分給其他檔（水位填補，通常用不到：5 檔的反波動權重都在 40% 以下）。
+    回傳加總 = 1 的股票部位權重。
+    """
+    iv = 1.0 / np.sqrt(np.diag(md.Sigma))
+    w = iv / iv.sum()
+    for _ in range(md.n):
+        over = w > cap + 1e-12
+        if not over.any():
+            break
+        extra = (w[over] - cap).sum()
+        w[over] = cap
+        free = ~over & (w < cap - 1e-12)
+        w[free] += extra * iv[free] / iv[free].sum()
+    return w
+
+
+def launch_sharpe(returns, launch_year=LAUNCH_YEAR, rf=RF):
+    """
+    上線時估一次的「風險平價股票部位預期 Sharpe」：只用 launch_year 之前的資料
+    （Bayes-Stein 收縮後的預期報酬、樣本共變異數），之後固定不變，不每年追著近期報酬改。
+    主資料（2018-12 起）、上線 2021 → 約 1.11。
+    """
+    from .market import MarketData, bayes_stein      # 避免循環匯入
+    before = returns[returns.index.year < launch_year]
+    assert len(before) > 0, f"{launch_year} 年以前沒有資料，無法估上線時的 Sharpe"
+    md0 = bayes_stein(MarketData.from_returns(before))[0]
+    w = risk_parity(md0)
+    return float((md0.mu @ w - rf) / np.sqrt(w @ md0.Sigma @ w))
+
+
+def risk_parity_portfolio(md, A, cap=WEIGHT_CAP, rf=RF, sharpe=None):
+    """
+    風險平價配置（2026-12-16 起的預設）：
+        股票部位內的比例 = risk_parity(md)（反波動加權，不看預期報酬）
+        股票部位占多少（其餘放定存）= 效用最大化 max s·SR·σp − ½·A·s²·σp²  →  s = SR ÷ (A·σp)，限制在 0～1
+    SR 是上線時估一次的預期 Sharpe（launch_sharpe，沒給就用 md.returns 算）；σp 用最新的共變異數，
+    所以市場變得比較晃時股票會自動少放（目標波動 = SR ÷ A，A 越大越低）。
+    為什麼不每年重估 SR：2–4 年資料估的 Sharpe 雜訊很大，例如 2022 年大跌後估出的報酬很低，
+    2023 年就會把保守型的股票砍掉一半、錯過反彈（說明書 4.4 有兩段期間的比較）。
+    回傳格式和 optimal_portfolio 相同：(股票 ETF 權重, 定存比例, 組合預期報酬, 組合波動)，預期報酬 = Rf + s·SR·σp。
+    """
+    sr = launch_sharpe(md.returns, rf=rf) if sharpe is None else sharpe
+    w_rp = risk_parity(md, cap)
+    sig = float(np.sqrt(w_rp @ md.Sigma @ w_rp))
+    s = float(np.clip(sr / (A * sig), 0.0, 1.0))
+    w = s * w_rp
+    return w, 1.0 - s, rf + s * sr * sig, s * sig
+
+
+def a_sweep(md, A_grid, cap=WEIGHT_CAP, rf=RF, solver=None):
+    """A 的敏感度：對每個 A 重新求解，回傳每檔權重、定存、報酬、波動的表（solver 預設 optimal_portfolio）"""
+    solver = solver or optimal_portfolio
     rows = []
     for A in A_grid:
-        w, cash, er, vol = optimal_portfolio(md, A, cap, rf)
+        w, cash, er, vol = solver(md, A, cap, rf)
         rows.append({"A": A, **{s: w[i] for i, s in enumerate(md.short)}, "定存": cash,
                      "預期年報酬": er, "年化波動": vol})
     return pd.DataFrame(rows)

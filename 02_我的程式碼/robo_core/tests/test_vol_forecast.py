@@ -73,7 +73,7 @@ class TestBenchmark(unittest.TestCase):
         r = fake_returns() + 0.0004
         client = 0.5 * r + 0.5 * RF / TRADING_DAYS
         t = benchmark.compare(client, r)
-        self.assertEqual(list(t["做法"]), ["機器人（方案 D）", "全部買 0050", "同樣波動的 0050＋定存"])
+        self.assertEqual(list(t["做法"]), ["機器人", "全部買 0050", "同樣波動的 0050＋定存"])
         self.assertAlmostEqual(t.loc[2, "年化波動"], t.loc[0, "年化波動"], places=10)
         self.assertAlmostEqual(t.loc[2, "0050比例"], 0.5, places=10)   # 客戶本來就是一半 0050 一半定存
 

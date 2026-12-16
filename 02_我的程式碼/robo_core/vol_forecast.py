@@ -1,5 +1,5 @@
 """
-波動預測反應有多快（2026-12-15 老師建議後加做；不是預先登記的內容，不改變 ML 兩條線的轉正判定，也不改變方案 D）
+波動預測反應有多快（2026-12-15 加做；不是預先登記的內容，不改變 ML 兩條線的轉正判定）
 
 老師看到的問題：預測線總比實際晚一拍，2023 年後 0050 的大波動也沒預測到。原因有兩層：
   1. 更新頻率：ML 風險線每個月底才預測一次，下個月整個月都用同一個數字，先天就晚大約一個月。
@@ -108,14 +108,14 @@ def summary(table):
 
 def annual_check(returns, first_year=2021):
     """配置時估的年波動 vs 當年實際（每檔 ETF）：
-    全部歷史 = 方案 D 用的 Σ（測試年以前的全部資料）；近一年 = 測試年以前最後 252 個交易日；
+    全部歷史 = 配置用的 Σ（方案 D 與風險平價相同）（測試年以前的全部資料）；近一年 = 測試年以前最後 252 個交易日；
     EWMA = 測試年前一天的 EWMA λ=0.94"""
     rows = []
     for y in sorted({d.year for d in returns.index if d.year >= first_year}):
         past, now = returns[returns.index.year < y], returns[returns.index.year == y]
         for c in returns.columns:
             rows.append({"年": y, "ETF": c,
-                         "估計_全部歷史（方案D）": past[c].std() * ANN,
+                         "估計_全部歷史（配置用）": past[c].std() * ANN,
                          "估計_近一年": past[c].iloc[-TRADING_DAYS:].std() * ANN,
                          "估計_EWMA0.94": float(ewma_vol(past[c]).iloc[-1]),
                          "實際": now[c].std() * ANN, "交易日數": len(now)})

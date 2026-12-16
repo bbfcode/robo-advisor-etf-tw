@@ -28,6 +28,13 @@
     return ['綠', '三個面向一致'];
   }
 
-  const api = { profileInvestor, consistencyLight };
+  // 風險平價（和 robo_core/optimize.risk_parity_portfolio 同一個公式）：股票比例 s = min(1, SR ÷ (A·σ))，
+  // 股票內各檔 = s × rp.w，其餘放定存。stockShare 給定時（滑桿）直接用它，A 不用。
+  function rpAllocation(rp, A, stockShare) {
+    const s = stockShare != null ? Math.min(1, Math.max(0, stockShare)) : Math.min(1, Math.max(0, rp.sr0 / (A * rp.sigma)));
+    return { s, weights: rp.w.map(x => s * x).concat([1 - s]), er: rp.rf + s * rp.sr0 * rp.sigma, vol: s * rp.sigma };
+  }
+
+  const api = { profileInvestor, consistencyLight, rpAllocation };
   if (typeof module !== 'undefined') module.exports = api; else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : globalThis);

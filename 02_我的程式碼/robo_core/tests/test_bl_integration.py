@@ -89,7 +89,7 @@ class Allocation(unittest.TestCase):
         r = service.build(ANS[1], "BL", md=MD, today=TODAY)
         self.assertIsNone(r["targets"])
         self.assertNotIn("rebalance", r)
-        self.assertEqual(set(r["oos"]["方案"]), {"S", "D", "E"})           # 對照用的三個方案照常有樣本外表
+        self.assertEqual(set(r["oos"]["方案"]), {"S", "D", "E", "RP"})     # 對照用的方案照常有樣本外表
         self.assertEqual(r["views"], config.DEFAULT_VIEWS)
         self.assertIn(r["overall"], ("綠", "黃", "紅"))
 

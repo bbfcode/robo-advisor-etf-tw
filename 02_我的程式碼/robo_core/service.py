@@ -13,7 +13,7 @@ from . import analytics, black_litterman, config, market, ml_views, optimize, pr
 from .registry import Context
 
 # 預期報酬來源（METHODS 就是註冊表的說明，之後新增來源時這裡會自動多一個）
-registry.register_source("D", "方案 D：Bayes-Stein 收縮＋換手上限 30%（預設）", lambda md, **_: market.bayes_stein(md)[:2],
+registry.register_source("D", "方案 D：Bayes-Stein 收縮＋換手上限 30%（2026-12-16 前的預設，對照）", lambda md, **_: market.bayes_stein(md)[:2],
                          wf_kwargs=dict(method="bayes_stein", turnover=config.TURNOVER_LIMIT), oos_order=1)
 registry.register_source("E", "方案 E：只看風險（對照基準）", lambda md, **_: (market.equal_mu(md), 1.0),
                          wf_kwargs=dict(method="equal_mu"), oos_order=2)
@@ -22,6 +22,8 @@ registry.register_source("S", "樣本平均報酬（作業三做法，對照）"
 registry.register_source("BL", "Black-Litterman：市場先驗＋我的觀點（不參與樣本外回測）", black_litterman.prepare_bl, a_scale=config.BL_A_SCALE)
 registry.register_source("BL_ML", "Black-Litterman：市場先驗＋機器學習觀點（逐月樣本外回測另見 ML 報告）", ml_views.prepare_bl_ml,
                          a_scale=config.BL_A_SCALE)
+registry.register_source("RP", "風險平價：股票內反波動加權，股票比例由 A 決定（預設）", lambda md, **_: market.bayes_stein(md)[:2],
+                         wf_kwargs=dict(method="risk_parity"), oos_order=3, solver=optimize.risk_parity_portfolio)
 METHODS = registry.LABELS
 FIRST_TEST_YEAR = 2021
 LEVEL_ORDER = {"綠": 0, "黃": 1, "紅": 2}
@@ -35,7 +37,7 @@ def allocate(md, A, method=config.DEFAULT_METHOD, cap=config.WEIGHT_CAP, rf=conf
     out = src.prepare(md, A=A, views=views)
     md_use, shrink = out[0], out[1]
     detail = out[2] if len(out) > 2 else None
-    w, cash, er, vol = optimize.optimal_portfolio(md_use, A_use, cap, rf)
+    w, cash, er, vol = (src.solver or optimize.optimal_portfolio)(md_use, A_use, cap, rf)
     return dict(w6=np.append(w, cash), er=er, vol=vol, shrink=shrink, detail=detail)
 
 
@@ -180,6 +182,6 @@ def a_curve(md, method=config.DEFAULT_METHOD, cap=config.WEIGHT_CAP, rf=config.R
     grid = np.arange(2.0, 40.5, 1.0) if grid is None else grid
     src = registry.source(method)
     md_use = src.prepare(md, views=views)[0]
-    curve = optimize.a_sweep(md_use, np.asarray(grid) * src.a_scale, cap, rf)
+    curve = optimize.a_sweep(md_use, np.asarray(grid) * src.a_scale, cap, rf, solver=src.solver)
     curve["A"] = np.asarray(grid)      # 橫軸仍是客戶的 A（BL 內部用縮放後的 A 求解）
     return curve

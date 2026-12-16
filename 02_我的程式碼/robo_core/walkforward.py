@@ -12,6 +12,7 @@
     sample       樣本平均（作業三的做法）
     bayes_stein  Bayes-Stein 收縮（Jorion 1986），強度由訓練資料算出，沒有要調的參數
     equal_mu     只看風險：所有資產預期報酬相同
+    risk_parity  風險平價（2026-12-16 起預設）：股票內反波動加權，股票占多少由 A 和收縮後的預期報酬決定
 換手上限（turnover）：None = 不限；數字 τ = 每年權重變動的絕對值總和不超過 τ（第一個測試年沒有上一期，不受限）。
 """
 import numpy as np
@@ -19,9 +20,9 @@ import pandas as pd
 
 from .config import RF, TRADING_DAYS, WEIGHT_CAP
 from .market import MarketData, bayes_stein, equal_mu
-from .optimize import optimal_portfolio, optimal_portfolio_turnover
+from .optimize import optimal_portfolio, optimal_portfolio_turnover, risk_parity_portfolio
 
-METHODS = ("sample", "bayes_stein", "equal_mu")
+METHODS = ("sample", "bayes_stein", "equal_mu", "risk_parity")
 
 
 def walk_forward(returns, A, cap=WEIGHT_CAP, rf=RF, first_test_year=2021, method="sample", turnover=None):
@@ -40,11 +41,13 @@ def walk_forward(returns, A, cap=WEIGHT_CAP, rf=RF, first_test_year=2021, method
         test = returns[returns.index.year == y]                    # 才看未來這一年
         md = MarketData.from_returns(train)
         shrink_w = 0.0
-        if method == "bayes_stein":
+        if method in ("bayes_stein", "risk_parity"):
             md, shrink_w, _ = bayes_stein(md)
         elif method == "equal_mu":
             md, shrink_w = equal_mu(md), 1.0
-        if turnover is None or prev is None:
+        if method == "risk_parity":
+            w, cash, er, vol = risk_parity_portfolio(md, A, cap, rf)
+        elif turnover is None or prev is None:
             w, cash, er, vol = optimal_portfolio(md, A, cap, rf)
         else:
             w, cash, er, vol = optimal_portfolio_turnover(md, A, prev, turnover, cap, rf)

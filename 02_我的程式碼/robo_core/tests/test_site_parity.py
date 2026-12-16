@@ -45,6 +45,24 @@ class SiteData(unittest.TestCase):
                 self.assertAlmostEqual(sum(d["weights"]), 1.0, places=5)
                 self.assertGreater(len(d["trades"]), 0)
 
+    @unittest.skipIf(NODE is None, "沒有 Node，略過")
+    def test_browser_rp_allocation_equals_export(self):
+        """配置分頁的滑桿公式（profile.js rpAllocation）＝ Python 匯出的 75 組配置與預期報酬、波動"""
+        meta = json.loads((SITE / "data" / "meta.json").read_text(encoding="utf-8"))
+        keys = [(f, t) for f in (1, 2, 3) for t in range(6, 31)]
+        As = [json.loads((SITE / "data" / "p" / f"{f}-{t}.json").read_text(encoding="utf-8"))["A"] for f, t in keys]
+        js = ("const P=require(process.argv[1]);const rp=JSON.parse(process.argv[2]);"
+              "const A=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write(JSON.stringify(A.map(a=>P.rpAllocation(rp,a))));")
+        exact = [profiling.risk_aversion(f, t) for f, t in keys]
+        out = json.loads(subprocess.run([NODE, "-e", js, str(SITE / "js" / "profile.js"), json.dumps(meta["rp"])],
+                                        input=json.dumps(exact), capture_output=True, text=True, check=True).stdout)
+        for (f, t), got in zip(keys, out):
+            d = json.loads((SITE / "data" / "p" / f"{f}-{t}.json").read_text(encoding="utf-8"))
+            for a, b in zip(got["weights"], d["weights"]):
+                self.assertAlmostEqual(a, b, places=5, msg=(f, t))
+            self.assertAlmostEqual(got["er"], d["expected_return"], places=5)
+            self.assertAlmostEqual(got["vol"], d["expected_vol"], places=5)
+
     def test_scoring_js_is_the_homework_file(self):
         hw = Path(__file__).resolve().parents[2] / "作業一_投資人風險輪廓問卷" / "scoring.js"
         self.assertEqual((SITE / "js" / "scoring.js").read_bytes(), hw.read_bytes())

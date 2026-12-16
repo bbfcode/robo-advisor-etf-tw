@@ -26,6 +26,7 @@ class Source:
     wf_kwargs: Optional[dict] = None        # walk-forward 的參數；None = 不參與樣本外比較
     oos_order: int = 99
     a_scale: float = 1.0                    # 客戶 A 換成這個來源「自己的尺度」要乘的倍數（BL 的預期報酬尺度和歷史不同，見 config.BL_A_SCALE）
+    solver: Optional[Callable] = None       # 選配：配置求解器 solver(md, A, cap, rf) -> (w, cash, er, vol)；None = 效用最大化（optimize.optimal_portfolio）
 
 
 @dataclass
@@ -61,10 +62,10 @@ def _accepting_only_known(fn):
     return lambda md, **opts: fn(md, **{k: v for k, v in opts.items() if k in names})
 
 
-def register_source(key, label, prepare, wf_kwargs=None, oos_order=99, a_scale=1.0):
+def register_source(key, label, prepare, wf_kwargs=None, oos_order=99, a_scale=1.0, solver=None):
     if key in SOURCES:
         raise ValueError(f"預期報酬來源 {key!r} 已經註冊過")
-    SOURCES[key] = Source(key, label, _accepting_only_known(prepare), wf_kwargs, oos_order, a_scale)
+    SOURCES[key] = Source(key, label, _accepting_only_known(prepare), wf_kwargs, oos_order, a_scale, solver)
     LABELS[key] = label
 
 

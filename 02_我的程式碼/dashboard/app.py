@@ -72,8 +72,9 @@ st.sidebar.title("📊 理財機器人")
 st.sidebar.caption("顧問工具（B2B）· 全部計算來自 robo_core，有自動測試保護")
 sim_names = list(profiling.SIM_INVESTORS)
 src = st.sidebar.selectbox("客戶", sim_names + ["自行填寫問卷（從陳先生的答案開始改）"])
-method = st.sidebar.radio("預期報酬估計方案", list(service.METHODS), format_func=lambda k: service.METHODS[k], index=0,
-                          help="預設方案 D 由使用者在 2026-11-06 決定；E、S 是對照基準。")
+method = st.sidebar.radio("配置方法", list(service.METHODS), format_func=lambda k: service.METHODS[k],
+                          index=list(service.METHODS).index(config.DEFAULT_METHOD),
+                          help="預設風險平價（2026-12-16 起）；方案 D 是原本的預設，E、S 是對照基準。")
 views = None
 if method == "BL":
     with st.sidebar.expander("🧭 我的觀點（BL）", expanded=True):
@@ -315,7 +316,7 @@ if method == "BL":
         with r:
             st.markdown("**這位客戶的配置：BL vs 其他方案**")
             cmp_ = {"BL": a["w6"]}
-            for m in ("D", "S"):
+            for m in (config.DEFAULT_METHOD, "D"):
                 cmp_[m] = service.allocate(get_md(), p["A"], m, float(cap))["w6"]
             tbl = pd.DataFrame({k: v * 100 for k, v in cmp_.items()}, index=short6).round(1)
             st.dataframe(tbl, width="stretch")

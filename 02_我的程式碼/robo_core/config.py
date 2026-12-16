@@ -43,8 +43,9 @@ TYPE_NAME = {1: "保守型", 2: "穩健型", 3: "積極型"}
 
 
 # ---------------------------------------------------------------- 儀表板與稽核
-MODEL_VERSION = "robo_core 0.7"
-DEFAULT_METHOD = "D"       # 使用者 2026-11-06 決定：預設方案 D（Bayes-Stein 收縮 + 換手上限 30%），E 當對照基準
+MODEL_VERSION = "robo_core 0.8"
+DEFAULT_METHOD = "RP"      # 使用者 2026-12-16 改為風險平價（看過 2021–2026 結果後改，用 2010–2020 延伸資料驗證，見說明書 4.4）；原預設方案 D（11-06 決定）留作對照
+LAUNCH_YEAR = 2021         # 系統「上線」年：風險平價的預期 Sharpe 只用這年以前的資料估一次（optimize.launch_sharpe）
 TURNOVER_LIMIT = 0.30      # 方案 D 的年度換手上限（事先決定，非調參）
 AUDIT_DIR = PROJECT_DIR / "03_我的產出結果/稽核紀錄"
 

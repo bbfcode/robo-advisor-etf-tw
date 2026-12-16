@@ -2,243 +2,278 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ETF 理財機器人：從填問卷到每月體檢</title>
-<meta name="description" content="回答 16 題問卷，機器人配置 5 檔台灣上市 ETF 與定存，並用真實價格逐筆記帳。課程作品示範，不構成投資建議。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ETF 理財機器人</title>
+<meta name="description" content="回答 16 題問卷，機器人用 5 檔台灣上市 ETF 與定存替你配置，並用證交所真實價格逐筆記帳。課程作品示範，不構成投資建議。">
+<meta name="theme-color" content="#F3F5F9">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Noto+Sans+Mono:wght@400;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M3 16h26%22 stroke=%22%231B2631%22 stroke-width=%225%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%227%22 fill=%22%23F6F8F9%22 stroke=%22%23D7263D%22 stroke-width=%224%22/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%232B4FE0%22/%3E%3Cpath d=%22M7 21l6-6 4 4 8-9%22 stroke=%22white%22 stroke-width=%223%22 fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
-<a class="skip" href="#q">跳到問卷</a>
-
-<nav class="rail" aria-label="頁面路線">
-  <ol>
-    <li><a href="#q" data-station="q">填問卷</a></li>
-    <li><a href="#alloc" data-station="alloc">配置</a></li>
-    <li><a href="#method" data-station="method">方法</a></li>
-    <li><a href="#lights" data-station="lights">體檢</a></li>
-    <li><a href="#book" data-station="book">存摺</a></li>
-    <li><a href="#rebal" data-station="rebal">再平衡</a></li>
-    <li><a href="#vs" data-station="vs">跟 0050 比</a></li>
-    <li class="weather-only" hidden><a href="#weather" data-station="weather">波動預測</a></li>
-    <li><a href="#cost" data-station="cost">成本</a></li>
-  </ol>
-</nav>
-
-<header class="hero">
-  <div class="wrap">
-    <h1>從填問卷到每月體檢，<br>一條路線看懂你的投資。</h1>
-    <p class="lede">5 檔台灣上市 ETF 加上定存，每一檔是一條線。機器人依你的答案決定每條線放多少錢，市場晃了就調回來，每一筆買賣都用證交所的真實價格記帳。</p>
-    <svg class="routemap" viewBox="0 0 1000 220" role="img" aria-label="路線圖：填問卷、算出風險趨避係數、分成五檔 ETF 與定存、回測、每月體檢">
-      <g class="trunk"><path d="M40 110 H300"/></g>
-      <g class="branches">
-        <path style="--c:var(--l0050)"  d="M300 110 C340 110 340 40 390 40 H600 C650 40 650 110 700 110"/>
-        <path style="--c:var(--l0056)"  d="M300 110 C340 110 340 68 390 68 H600 C650 68 650 110 700 110"/>
-        <path style="--c:var(--l00646)" d="M300 110 H700"/>
-        <path style="--c:var(--l00635u)" d="M300 110 C340 110 340 152 390 152 H600 C650 152 650 110 700 110"/>
-        <path style="--c:var(--l00757)" d="M300 110 C340 110 340 180 390 180 H600 C650 180 650 110 700 110"/>
-      </g>
-      <g class="trunk"><path d="M700 110 H960"/></g>
-      <g class="stations">
-        <circle cx="40" cy="110" r="11"/><circle cx="170" cy="110" r="11"/>
-        <rect x="288" y="84" width="24" height="52" rx="12"/>
-        <circle cx="830" cy="110" r="11"/><circle cx="960" cy="110" r="11"/>
-      </g>
-      <g class="labels">
-        <text x="40" y="150">填問卷</text><text x="170" y="150">算出 A</text>
-        <text x="300" y="70" class="up">配置</text>
-        <text x="830" y="150">回測</text><text x="960" y="150">每月體檢</text>
-      </g>
-    </svg>
-    <p class="route-text" aria-hidden="true">填問卷 → 算出 A → 配置 5 檔＋定存 → 回測 → 每月體檢</p>
-    <div class="hero-actions">
-      <a class="btn" href="#q">開始填問卷</a>
-      <span class="demo-label" id="demo-label">或先看示範客戶：</span>
-      <span class="chips" id="demo-chips" role="group" aria-labelledby="demo-label"></span>
+<header class="bar">
+  <div class="bar-in">
+    <a class="brand" href="#/" aria-label="回到開始">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M7 21l6-6 4 4 8-9"/></svg>
+      <span>ETF 理財機器人</span>
+    </a>
+    <nav class="tabs" id="tabs" aria-label="功能" hidden>
+      <a href="#/overview" data-view="overview">總覽</a>
+      <a href="#/alloc" data-view="alloc">配置</a>
+      <a href="#/perf" data-view="perf">績效</a>
+      <a href="#/rebal" data-view="rebal">再平衡</a>
+      <a href="#/risk" data-view="risk">風險</a>
+      <a href="#/cost" data-view="cost">成本</a>
+      <a href="#/advisor" data-view="advisor">顧問</a>
+    </nav>
+    <div class="bar-act">
+      <button class="ghost" id="how-open" type="button">怎麼運作</button>
+      <a class="ghost who" id="who" href="#/" hidden></a>
     </div>
   </div>
 </header>
 
-<main>
-  <section id="q" class="station wrap" aria-labelledby="q-title">
-    <h2 id="q-title">填問卷</h2>
-    <p class="note">題目和計分規則和作業一的問卷相同（CFA Institute 投資人風險輪廓三面向）。答案只在你的瀏覽器裡計算，不會送出去。</p>
-    <form class="quiz" id="quiz" novalidate>
-      <div class="quiz-progress"><span id="q-count"></span><span class="bar"><i id="q-bar"></i></span></div>
-      <fieldset id="q-field">
-        <legend id="q-text"></legend>
-        <div id="q-options" class="options"></div>
-      </fieldset>
-      <div class="quiz-nav">
-        <button type="button" class="btn ghost" id="q-back">上一題</button>
-        <button type="submit" class="btn" id="q-next">下一題</button>
+<main id="main">
+  <!-- 開始 -->
+  <section class="view" id="v-start" hidden>
+    <div class="start">
+      <div class="start-copy">
+        <p class="eyebrow-free">5 檔台灣上市 ETF ＋ 定存</p>
+        <h1>回答 16 題，拿到你的配置</h1>
+        <p class="lede">機器人依你的回答決定每檔 ETF 放多少、股票和定存各占多少，並用證交所真實價格，示範從 2021 年起照規則操作的每一筆交易。</p>
+        <button class="primary" id="start-btn" type="button">開始評估 <span class="muted-in">約 3 分鐘</span></button>
       </div>
-      <p class="quiz-error" id="q-error" role="alert"></p>
-    </form>
-  </section>
-
-  <section id="alloc" class="station wrap" aria-labelledby="alloc-title">
-    <p class="who" id="who"></p>
-    <h2 id="alloc-title"></h2>
-    <p class="note" id="alloc-sub"></p>
-    <div class="stack" id="stack" role="img"></div>
-    <table class="legend" id="legend">
-      <thead><tr><th scope="col">代號</th><th scope="col">內容</th><th scope="col" class="num">比例</th><th scope="col" class="num">100 萬放多少</th></tr></thead>
-      <tbody></tbody>
-    </table>
-    <div class="figures" id="figures"></div>
-    <p class="note" id="figures-note"></p>
-  </section>
-
-  <section id="method" class="station wrap" aria-labelledby="method-title">
-    <h2 id="method-title">方法：馬可維茲的平均數－變異數最佳化</h2>
-    <p class="note">在 5 檔 ETF 和定存之間，找出「預期報酬 − A ÷ 2 × 變異數」最大的比例。A 越大的人越在意波動，點就落在越左下方。</p>
-    <div class="method">
-      <figure class="frontier-fig">
-        <svg id="frontier" viewBox="0 0 640 420" role="img" aria-labelledby="frontier-cap"></svg>
-        <figcaption id="frontier-cap"></figcaption>
-      </figure>
-      <dl class="facts">
-        <dt>用的方法</dt>
-        <dd>馬可維茲（Markowitz, 1952）平均數－變異數。曲線是作業二的效率前緣，挑點的規則是作業三的效用最大化。</dd>
-        <dt>兩個修正</dt>
-        <dd>預期報酬先做 Bayes–Stein 收縮（Jorion, 1986），不把某一檔過去的好運當成未來；單檔上限 40%，每年換手不超過 30%。</dd>
-        <dt>有沒有用機器學習</dt>
-        <dd id="ml-verdict">有做兩條線（預測報酬、預測波動），照事先寫好的規則判定都沒有通過，所以正式配置沒有用機器學習。</dd>
-        <dt>Black–Litterman</dt>
-        <dd>作業四的 BL 在顧問儀表板可以切換；歷史上沒有當時的觀點可以回測，所以不當預設。</dd>
-      </dl>
+      <div class="start-demo">
+        <p class="label">或看示範客戶</p>
+        <div class="personas" id="personas"></div>
+      </div>
     </div>
-    <ol class="line-steps">
-      <li><b>問卷 → 風險類型與 A</b><span>三個面向（需要多少報酬、承擔得起多少、心裡受得了多少）整合成保守／穩健／積極，再換算成風險趨避係數 A。</span></li>
-      <li><b>預期報酬與風險</b><span>用歷史資料估計，再往所有 ETF 的共同平均收縮（Bayes–Stein）。</span></li>
-      <li><b>最佳化配置</b><span>單一 ETF 不超過 40%，剩下放定存（臺灣銀行一年期 1.70%）；每年換手不超過 30%。</span></li>
-      <li><b>只用當時看得到的資料回測</b><span>2021 年起每年重新配置一次，每一年都只用那一年以前的資料，不偷看未來。</span></li>
-      <li><b>偏離 5 個百分點才調回來</b><span>任何一檔偏離目標超過 5 個百分點才交易，減少不必要的手續費。</span></li>
-      <li><b>真實帳本</b><span>證交所收盤價、整數股、手續費 0.1425%、賣出證交稅 0.1%、現金股利、0050 一拆四，逐筆記帳。</span></li>
-    </ol>
   </section>
 
-  <section id="lights" class="station wrap" aria-labelledby="lights-title">
-    <h2 id="lights-title">體檢：五個燈</h2>
-    <p class="note">任何一個燈亮紅，整體就是紅燈。門檻與出處寫在每一列下方。</p>
-    <ul class="lamps" id="lamps"></ul>
-  </section>
-
-  <section id="book" class="station band passbook" aria-labelledby="book-title">
-    <div class="wrap">
-      <h2 id="book-title">存摺：每一筆都查得到</h2>
-      <p class="note" id="book-sub"></p>
-      <div class="chart-wrap">
-        <div class="chart-key"><span class="k-nav">你的組合（帳本淨值）</span><span class="k-bm">全部放 0050</span><span class="k-mk">買賣日</span><span>縱軸是對數刻度：同樣的高度代表同樣的漲跌幅</span></div>
-        <div id="chart" class="chart" aria-label="帳本淨值走勢圖"></div>
+  <!-- 問卷 -->
+  <section class="view" id="v-quiz" hidden>
+    <div class="quiz">
+      <div class="quiz-top">
+        <button class="link" id="q-back" type="button">← 上一題</button>
+        <span id="q-count"></span>
       </div>
-      <div class="book">
-        <div class="book-head">
-          <dl id="book-meta"></dl>
-          <div class="filters" role="group" aria-label="篩選交易">
-            <button type="button" class="chip on" data-f="all">全部</button>
-            <button type="button" class="chip" data-f="trade">買賣</button>
-            <button type="button" class="chip" data-f="div">股利</button>
+      <div class="progress" aria-hidden="true"><i id="q-bar"></i></div>
+      <p class="q-group" id="q-group"></p>
+      <h2 class="q-text" id="q-text"></h2>
+      <div class="q-opts" id="q-opts"></div>
+    </div>
+  </section>
+
+  <!-- 結果 -->
+  <section class="view" id="v-result" hidden>
+    <div class="result">
+      <p class="label">你的風險類型</p>
+      <h2 class="type" id="r-type"></h2>
+      <p class="lede" id="r-say"></p>
+      <div class="facets" id="r-facets"></div>
+      <p class="note" id="r-note"></p>
+      <button class="primary" id="r-go" type="button">看我的配置</button>
+    </div>
+  </section>
+
+  <!-- 總覽 -->
+  <section class="view" id="v-overview" hidden>
+    <div class="hero">
+      <p class="hero-who" id="o-who"></p>
+      <p class="hero-num" id="o-value"></p>
+      <p class="hero-sub" id="o-change"></p>
+    </div>
+    <div class="card chart-card">
+      <div class="chart-head">
+        <div class="keys" id="o-keys"></div>
+        <div class="seg" id="o-range" role="group" aria-label="期間">
+          <button type="button" data-y="1">1 年</button><button type="button" data-y="3">3 年</button><button type="button" data-y="0" aria-pressed="true">全部</button>
+        </div>
+      </div>
+      <div class="chart" id="o-chart"></div>
+    </div>
+    <div class="kpis" id="o-kpis"></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>給你的建議</h3>
+        <ul class="advice" id="o-advice"></ul>
+      </div>
+      <div class="card">
+        <h3>現在的配置</h3>
+        <div class="mini-alloc" id="o-alloc"></div>
+        <a class="more" href="#/alloc">調整與下單股數 →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 配置 -->
+  <section class="view" id="v-alloc" hidden>
+    <div class="grid2 wide-left">
+      <div class="card">
+        <div class="donut-wrap">
+          <svg class="donut" id="a-donut" viewBox="0 0 200 200" role="img" aria-label="配置比例"></svg>
+          <div class="donut-center"><b id="a-stock"></b><span>股票</span></div>
+        </div>
+        <div class="slider-box">
+          <div class="slider-head">
+            <span>風險程度</span>
+            <button class="link" id="a-reset" type="button" hidden>回到問卷建議</button>
           </div>
+          <input type="range" id="a-risk" min="0" max="1000" step="1" aria-label="風險程度：往右越積極">
+          <div class="slider-scale"><span>保守</span><span id="a-mark"></span><span>積極</span></div>
+          <p class="slider-out" id="a-out"></p>
         </div>
-        <div class="book-scroll" tabindex="0" aria-label="交易紀錄，可捲動">
-          <table class="ledger" id="ledger">
-            <thead><tr><th scope="col">日期</th><th scope="col">摘要</th><th scope="col">標的</th><th scope="col" class="num">股數</th><th scope="col" class="num">成交價</th><th scope="col" class="num">金額</th><th scope="col" class="num">手續費＋稅</th></tr></thead>
-            <tbody></tbody>
-          </table>
+      </div>
+      <div class="card">
+        <div class="amount">
+          <label for="a-amount">打算投入</label>
+          <div class="money-in"><span>NT$</span><input id="a-amount" inputmode="numeric" autocomplete="off"></div>
         </div>
-        <p class="book-foot" id="book-foot"></p>
+        <div class="table-scroll"><table class="holdings" id="a-table"></table></div>
+        <p class="foot" id="a-foot"></p>
       </div>
     </div>
-  </section>
-
-  <section id="rebal" class="station wrap" aria-labelledby="rebal-title">
-    <h2 id="rebal-title">再平衡：偏離 5 個百分點就調回來</h2>
-    <p class="note" id="rebal-sub"></p>
-    <div class="figures" id="rebal-stats"></div>
-    <div class="chips pick" id="rebal-pick" role="group" aria-label="選一檔 ETF"></div>
-    <div class="chart-wrap">
-      <div class="chart-key"><span class="k-w">實際比重</span><span class="k-tgt">目標</span><span class="k-band">目標 ±5 個百分點（警戒線）</span><span class="k-trig">偏離觸發調整</span><span class="k-year">每年換新目標</span></div>
-      <div id="rebal-chart" class="chart" aria-label="實際比重與目標"></div>
+    <div class="card">
+      <h3>為什麼是這個比例</h3>
+      <p class="sub">波動越大的 ETF 放越少（風險平價），每一檔對組合的晃動貢獻差不多；股票和定存的比例由你的風險程度決定。</p>
+      <div class="why" id="a-why"></div>
     </div>
-    <p class="note" id="rebal-foot"></p>
   </section>
 
-  <section id="vs" class="station wrap" aria-labelledby="vs-title">
-    <h2 id="vs-title">跟全部買 0050 比</h2>
-    <p class="verdict" id="vs-verdict"></p>
-    <table class="cmp" id="vs-table">
-      <thead><tr><th scope="col">做法</th><th scope="col" class="num">年化報酬</th><th scope="col" class="num">年化波動</th><th scope="col" class="num">Sharpe</th><th scope="col" class="num">最大回撤</th></tr></thead>
-      <tbody></tbody>
-    </table>
-    <p class="note" id="vs-note"></p>
-    <h3 class="sub">逐年</h3>
-    <div class="years" id="vs-years" role="img"></div>
-    <h3 class="sub">為什麼輸：台積電</h3>
-    <div class="tsmc">
-      <svg id="tsmc-chart" viewBox="0 0 640 260" role="img" aria-labelledby="tsmc-cap"></svg>
-      <p class="note" id="tsmc-cap"></p>
-    </div>
-    <ul class="why" id="vs-why"></ul>
-  </section>
-
-  <section id="weather" class="station band sky" aria-labelledby="weather-title" hidden>
-    <div class="wrap">
-      <h2 id="weather-title">波動預測：下個月會晃多大</h2>
-      <p class="note" id="wx-sub"></p>
-      <div class="wx-now">
-        <svg class="wx-icon" id="wx-icon" viewBox="0 0 96 96" aria-hidden="true">
-          <g class="sun"><circle cx="48" cy="48" r="18"/><g class="rays"><path d="M48 14v10M48 72v10M14 48h10M72 48h10M24 24l7 7M65 65l7 7M24 72l7-7M65 31l7-7"/></g></g>
-          <g class="rain"><path class="cloud" d="M28 58a14 14 0 0 1 3-27.7A18 18 0 0 1 66 34a12 12 0 0 1 2 24z"/><path class="drops" d="M36 66l-4 10M50 66l-4 10M64 66l-4 10"/></g>
-        </svg>
-        <div><p class="wx-word" id="wx-word"></p><p class="wx-say" id="wx-say"></p></div>
+  <!-- 績效 -->
+  <section class="view" id="v-perf" hidden>
+    <div class="card chart-card">
+      <div class="chart-head">
+        <div class="keys toggles" id="p-keys"></div>
       </div>
-      <div class="forecast" id="forecast"></div>
-      <p class="note wx-honest" id="wx-honest"></p>
-
-      <h3 class="sub">預測跟得上嗎？</h3>
-      <p class="note">老師看到的問題：舊的預測每個月底才更新一次，整條線比實際慢一拍。改成每天更新後，延遲少了將近一半。</p>
-      <div class="chips pick" id="vol-pick" role="group" aria-label="選一檔 ETF"></div>
-      <div class="chart-wrap">
-        <div class="chart-key"><span class="k-now">當下的實際波動</span><span class="k-old">舊：每月更新（ML 風險線）</span><span class="k-new">新：每天更新（EWMA λ=0.94）</span></div>
-        <div id="vol-chart" class="chart" aria-label="波動：預測與實際"></div>
+      <div class="chart tall" id="p-chart"></div>
+    </div>
+    <div class="card">
+      <h3>同一段期間比一比</h3>
+      <p class="sub" id="p-sub"></p>
+      <div class="table-scroll"><table class="cmp" id="p-cmp"></table></div>
+    </div>
+    <div class="card">
+      <h3>每一年</h3>
+      <div class="years" id="p-years"></div>
+    </div>
+    <div class="card">
+      <div class="row-head">
+        <h3>交易紀錄</h3>
+        <div class="chips small" id="p-filter"></div>
       </div>
-      <div class="figures speed" id="vol-score"></div>
-      <p class="note">灰線是「當下的實際波動」：當天前後各 10 個交易日的實際波動，只拿來對照，預測本身只用當天以前的資料。延遲是預測線要往左挪幾天才和灰線最吻合；EWMA 是越近的日子權重越大的移動平均（RiskMetrics 的 λ=0.94，事先選定）。延遲不可能變成 0：突然的大跌發生前，價格資料裡沒有線索。準度也不是全面變好：用另一個指標（log 誤差平方）看，舊的每月更新反而略好（5 檔平均 0.162 vs 0.173），因為每天更新反應快，也比較容易追著短期雜訊跑。</p>
-
-      <h3 class="sub">配置時估的年波動 vs 實際</h3>
-      <p class="note" id="vol-annual-sub"></p>
-      <table class="cmp" id="vol-annual">
-        <thead><tr><th scope="col">年</th><th scope="col" class="num">配置時估（全部歷史，方案 D 用的）</th><th scope="col" class="num">只看最近一年</th><th scope="col" class="num">實際</th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <p class="note" id="vol-annual-foot"></p>
+      <ol class="ledger" id="p-ledger"></ol>
+      <button class="link" id="p-more" type="button">顯示更多</button>
     </div>
   </section>
 
-  <section id="cost" class="station wrap" aria-labelledby="cost-title">
-    <h2 id="cost-title">成本：一年實際花掉多少</h2>
-    <p class="cost-line" id="cost-line"></p>
-    <div class="cost-bar" id="cost-bar" role="img"></div>
-    <p class="note">ETF 的經理費、保管費每天從淨值扣掉，已經反映在價格裡；上面的回測報酬已經扣過，這裡只是把金額攤開給你看，沒有重複扣。</p>
-    <table class="fees" id="fees">
-      <thead><tr><th scope="col">ETF</th><th scope="col" class="num">一年費用率</th><th scope="col">資料</th></tr></thead>
-      <tbody></tbody>
-    </table>
+  <!-- 再平衡 -->
+  <section class="view" id="v-rebal" hidden>
+    <div class="kpis" id="b-kpis"></div>
+    <div class="card">
+      <h3>現在離目標多遠</h3>
+      <p class="sub">任何一檔偏離目標超過 5 個百分點，隔天就把全部調回目標；每年第一個交易日換上新目標。</p>
+      <div class="drift" id="b-drift"></div>
+    </div>
+    <div class="card">
+      <h3>比例怎麼變</h3>
+      <p class="sub">每一條色帶是一檔 ETF 占你資產的比例，最上面灰色是定存。直線是調整的那一天，移到圖上看當天的比例。</p>
+      <div class="stack-wrap"><svg class="stack" id="b-stack" role="img" aria-label="各檔比例隨時間變化"></svg><div class="tip" id="b-tip" hidden></div></div>
+      <div class="keys" id="b-keys"></div>
+    </div>
+    <div class="card">
+      <h3>每一次調整</h3>
+      <ol class="events" id="b-events"></ol>
+    </div>
+  </section>
+
+  <!-- 風險 -->
+  <section class="view" id="v-risk" hidden>
+    <div class="lights" id="r-lights"></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>你實際持有的公司</h3>
+        <p class="sub">把 ETF 拆開成成分股，單一公司占你全部資金的比例。</p>
+        <div class="bars" id="r-look"></div>
+      </div>
+      <div class="card">
+        <h3>波動有沒有守在目標</h3>
+        <p class="sub" id="r-vol-sub"></p>
+        <div class="vbars" id="r-volyears"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>市場現在晃不晃</h3>
+      <p class="sub">每天更新的波動估計（EWMA），和這檔 ETF 平常的水準比。</p>
+      <div class="vol-tiles" id="r-tiles"></div>
+      <div class="chart" id="r-chart"></div>
+      <div class="keys" id="r-keys"></div>
+    </div>
+  </section>
+
+  <!-- 成本 -->
+  <section class="view" id="v-cost" hidden>
+    <div class="grid2">
+      <div class="card">
+        <div class="amount">
+          <label for="c-amount">投入金額</label>
+          <div class="money-in"><span>NT$</span><input id="c-amount" inputmode="numeric" autocomplete="off"></div>
+        </div>
+        <p class="big-line" id="c-year"></p>
+        <div class="stackbar" id="c-bar"></div>
+        <div class="keys" id="c-keys"></div>
+        <p class="foot">ETF 內扣費用（經理費、保管費）每天從淨值扣除，已經反映在績效裡，不會另外再扣一次；這裡把它算出來，讓你知道花在哪。</p>
+      </div>
+      <div class="card">
+        <h3>示範帳本實際花了多少</h3>
+        <dl class="facts" id="c-facts"></dl>
+      </div>
+    </div>
+    <div class="card">
+      <h3>每檔 ETF 的費用率</h3>
+      <div class="table-scroll"><table class="fees" id="c-fees"></table></div>
+    </div>
+  </section>
+
+  <!-- 顧問 -->
+  <section class="view" id="v-advisor" hidden>
+    <div class="card">
+      <h3>客戶總表</h3>
+      <p class="sub">四位示範客戶。按「開啟」切換到該客戶的畫面。</p>
+      <div class="table-scroll"><table class="clients" id="d-clients"></table></div>
+    </div>
+    <div class="card">
+      <div class="row-head">
+        <h3>再平衡門檻試算</h3>
+        <div class="chips small" id="d-who"></div>
+      </div>
+      <p class="sub">同一位客戶，偏離幾個百分點才調整。門檻越小交易越多；目前規則是 5 個百分點。這裡照門檻實際調整、扣單邊 0.1% 成本，所以數字和績效分頁（每年依目標比例）略有不同。</p>
+      <div class="table-scroll"><table class="cmp" id="d-bands"></table></div>
+    </div>
+    <div class="card">
+      <h3>資料與版本</h3>
+      <dl class="facts" id="d-audit"></dl>
+    </div>
   </section>
 </main>
 
-<footer class="foot">
-  <div class="wrap">
-    <p><b>課程作品示範，不構成投資建議。</b>過去的報酬不代表未來。</p>
-    <p id="data-credit"></p>
-    <p>圖表使用 <a href="https://www.tradingview.com/lightweight-charts/" rel="noopener">TradingView Lightweight Charts™</a>（Apache-2.0）。</p>
-  </div>
-</footer>
+<footer class="foot-bar"><p id="footer"></p></footer>
+
+<dialog id="how">
+  <form method="dialog"><button class="close" aria-label="關閉">×</button></form>
+  <h2>機器人怎麼運作</h2>
+  <ol class="how">
+    <li><b>問卷 → 你的風險程度</b><span>16 題分三個面向：需要多少報酬、承擔得起多少損失、心裡受得了多少波動。三者整合成保守、穩健或積極，再換算成風險趨避係數 A（越大越怕風險）。</span></li>
+    <li><b>股票內怎麼分：風險平價</b><span>每檔 ETF 的比例和它的波動成反比，波動大的放少一點。不去猜哪一檔會漲，因為過去的測試顯示「猜報酬」是最容易出錯的地方。</span></li>
+    <li><b>股票和定存各放多少：看你的 A</b><span>依馬可維茲的效用 U = 報酬 − A/2 × 波動²，股票比例 = 預期 Sharpe ÷（A × 股票波動），上限 100%、不借錢。預期 Sharpe 只在 2021 年上線時估一次（1.11），之後固定，不追著短期漲跌改。</span></li>
+    <li><b>維持：偏離才調</b><span>每年第一個交易日換上新目標；年中任何一檔偏離目標超過 5 個百分點才調整，用前一個交易日的收盤價、整數股、實際手續費與證交稅記帳。</span></li>
+    <li><b>成績怎麼算</b><span>從 2021 年起每年只用當時以前的資料配置，隔年才面對沒看過的報酬。和「同樣波動的 0050＋定存」比，四位示範客戶都小幅勝出、跌幅也較小；單看報酬追不上全部買 0050，因為 0050 的波動比大多數人能接受的高。</span></li>
+    <li><b>試過但沒採用</b><span>原本的做法是先估各檔報酬再最佳化（方案 D），在 2021–2026 同風險下輸 0050；也試過機器學習預測報酬與波動，都沒通過事先寫好的規則。改用風險平價是看過結果後決定的，所以另外用 2010–2020 的資料檢查，同樣贏 0050。</span></li>
+  </ol>
+  <p class="foot">資料：證交所官方收盤價與除權息、投信投顧公會費用率、ETF 持股（2026-11-05）。課程作品示範，不構成投資建議。</p>
+</dialog>
 
 <script src="vendor/lightweight-charts.standalone.production.js"></script>
 <script src="js/scoring.js"></script>

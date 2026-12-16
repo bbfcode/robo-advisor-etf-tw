@@ -21,6 +21,7 @@ START8 = "<!-- 第 8 章：以下由 產生說明書結果章.py 產生，不要
 END8 = "<!-- 第 8 章：自動產生結束 -->"
 ML_OUT = OUT / "ML兩條線"
 CLIENTS = ("王阿姨", "陳先生", "林同學", "張小姐")
+NAMES = {"RP": "風險平價", "D": "方案 D（Bayes-Stein 收縮＋換手上限）", "E": "方案 E（只看風險）", "S": "樣本平均"}
 
 
 def pct(x, d=1):
@@ -54,34 +55,39 @@ def render(out=OUT):
     first = p["樣本外第一個測試年"]
     end = man["資料"]["期間"][1]
     L = [START, ""]
+    m = p["方案"]
+    mname = NAMES.get(m, m)
+    extra = (f"換手上限 {pct(p['換手上限'], 0)}、" if p.get("換手上限") else "") + \
+            (f"預期 Sharpe 在 {p['上線年']} 年上線時估一次（{p['上線時預期Sharpe']:.2f}）、" if p.get("上線時預期Sharpe") else "")
     L.append(f"測試期間：{first}-01 起到 {end}（每年底只用當時以前的資料配置，隔年才面對沒看過的報酬）。"
-             f"正式方案 {p['方案']}、單檔上限 {pct(p['單檔上限'], 0)}、換手上限 {pct(p['換手上限'], 0)}、"
+             f"正式方法 {mname}、單檔上限 {pct(p['單檔上限'], 0)}、{extra}"
              f"再平衡「偏離 {p['門檻'] * 100:.0f} 個百分點才調」、單邊成本 {p['單邊成本'] * 1e4:.0f} bps、"
              f"無風險利率 {pct(p['無風險利率'])}。數字全部來自 `03_我的產出結果/期末作品_輸出/`。")
-    L += ["", "### 6.1 四位模擬客戶（方案 D，正式版）", ""]
+    L += ["", f"### 6.1 四位模擬客戶（{mname}，正式版）", ""]
     rows = []
     for c in CLIENTS:
-        s, d = summ.loc[c], perf[c].loc["D"]
+        s, d = summ.loc[c], perf[c].loc[m]
         rows.append([c, s["風險類型"], f"{s['A']:.2f}", pct(d["年化報酬"]), pct(d["年化波動"]), f"{d['Sharpe']:.2f}",
                      pct(d["最大回撤"]), int(s["交易筆數"]), f"{tco[c]['每年每 100 萬約（元）']:,.0f}"])
     L.append(table(rows, ["客戶", "類型", "A", "年化報酬", "年化波動", "Sharpe", "最大回撤", "交易筆數", "每年每百萬成本（元）"]))
     order = sorted(CLIENTS, key=lambda c: summ.loc[c, "A"], reverse=True)
-    mono = all(perf[a].loc["D", "年化波動"] <= perf[b].loc["D", "年化波動"] for a, b in zip(order, order[1:]))
+    mono = all(perf[a].loc[m, "年化波動"] <= perf[b].loc[m, "年化波動"] for a, b in zip(order, order[1:]))
     L += ["", f"A 越大（越怕風險）波動越小：{'四位客戶完全照 A 的順序排列' if mono else '有客戶沒照 A 的順序排列，要檢查'}"
               f"（{' > '.join(order)}，A 由大到小）。成本含 ETF 內扣費用與實付手續費、稅（7.2 節）。"]
 
-    L += ["", "### 6.2 三種預期報酬估計法（樣本外）", ""]
+    L += ["", "### 6.2 四種配置方法（樣本外）", ""]
+    keys = ("S", "D", "E", "RP")
     rows = []
     for c in CLIENTS:
         f = perf[c]
-        rows.append([c] + [f"{f.loc[m, 'Sharpe']:.2f}／{pct(f.loc[m, '最大回撤'])}" for m in ("S", "D", "E")])
-    L.append(table(rows, ["客戶", "S 樣本平均（作業三）", "D 收縮＋換手上限（正式）", "E 只看風險（對照）"]))
+        rows.append([c] + [f"{f.loc[k, 'Sharpe']:.2f}／{pct(f.loc[k, '最大回撤'])}" for k in keys])
+    L.append(table(rows, ["客戶", "S 樣本平均（作業三）", "D 收縮＋換手上限", "E 只看風險", "RP 風險平價（正式）"]))
     d_beats_s = sum(perf[c].loc["D", "Sharpe"] > perf[c].loc["S", "Sharpe"] for c in CLIENTS)
-    e_beats_d = sum(perf[c].loc["E", "Sharpe"] > perf[c].loc["D", "Sharpe"] for c in CLIENTS)
+    rp_beats = sum(perf[c].loc["RP", "Sharpe"] > max(perf[c].loc[k, "Sharpe"] for k in ("S", "D", "E")) for c in CLIENTS)
     L += ["", f"格式：Sharpe／最大回撤。D 的 Sharpe 高於 S 的客戶 {d_beats_s} 位（4 位中）；"
-              f"E 高於 D 的客戶 {e_beats_d} 位。E 完全不估計報酬，只靠分散與低波動，"
-              "它常贏代表這段期間「估計報酬」本身很難做準，這也是第 8 章要用機器學習改善的地方。"
-              "正式方案在看結果前就定為 D，不因樣本外結果換成 E。"]
+              f"風險平價高於其他三種的客戶 {rp_beats} 位。E 和風險平價都不靠「估哪一檔會漲多少」，"
+              "它們贏 D 代表這段期間估計報酬本身很難做準。原本的正式方案 D 在 2026-11-06 事先決定；"
+              "2026-12-16 看過這張表與 0050 對照後改成風險平價，所以另用 2010–2020 的延伸資料檢查（4.4 節），不只靠這段期間。"]
 
     L += ["", f"### 6.3 再平衡方式（單邊成本 {p['單邊成本'] * 1e4:.0f} bps）", ""]
     names = {"daily": "每天", "annual": "每年", "quarterly": "每季", "band": "偏離才調（正式）"}

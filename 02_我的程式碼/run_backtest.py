@@ -35,7 +35,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from robo_core import audit, config, ledger, market, profiling, rebalance, service, tco  # noqa: E402
+from robo_core import audit, config, ledger, market, optimize, profiling, rebalance, service, tco  # noqa: E402
 
 FLOAT = "%.10g"          # 10 位有效數字：足以重現，又不會因最後一位浮點雜訊讓不同電腦的檔案不同
 NET_BENEFIT_CASES = [("band", "target"), ("band", "edge"), ("band", "half"), ("quarterly", "target"), ("daily", "target")]
@@ -45,7 +45,7 @@ TODAY = "2026-10-01"     # 資料新鮮度燈號的「今天」固定成資料�
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description="理財機器人：一鍵重現回測與交易紀錄")
     p.add_argument("--out", type=Path, default=config.FINAL_OUT, help="輸出資料夾")
-    p.add_argument("--method", default=config.DEFAULT_METHOD, help="預期報酬方案（D／E／S；BL 不參與樣本外回測）")
+    p.add_argument("--method", default=config.DEFAULT_METHOD, help="配置方法（RP 風險平價＝預設／D／E／S；BL 不參與樣本外回測）")
     p.add_argument("--cap", type=float, default=config.WEIGHT_CAP, help="單一 ETF 上限")
     p.add_argument("--policy", default="band", choices=rebalance.POLICIES, help="交易紀錄用的再平衡規則")
     p.add_argument("--band", type=float, default=0.05, help="區間式的警戒門檻（絕對偏離）")
@@ -122,7 +122,10 @@ def run(args):
             "費用率檔": tco.EXPENSE_FILE.name, "費用率檔SHA256": sha256(tco.EXPENSE_FILE),
             "證交所原始檔SHA256": hashlib.sha256(b"".join(sha256(f).encode() for f in sorted(ledger.RAW_DIR.glob("*.json")))).hexdigest(),
         },
-        "參數": {"方案": args.method, "單檔上限": args.cap, "無風險利率": config.RF, "換手上限": config.TURNOVER_LIMIT,
+        "參數": {"方案": args.method, "單檔上限": args.cap, "無風險利率": config.RF,
+                 "換手上限": config.TURNOVER_LIMIT if args.method == "D" else None,
+                 "上線年": config.LAUNCH_YEAR if args.method == "RP" else None,
+                 "上線時預期Sharpe": round(optimize.launch_sharpe(md.returns), 10) if args.method == "RP" else None,
                  "樣本外第一個測試年": service.FIRST_TEST_YEAR, "再平衡規則": args.policy, "門檻": args.band,
                  "單邊成本": args.cost, "起始本金": args.nav0, "燈號用的今天": TODAY,
                  "帳本": {"手續費率": ledger.FEE_RATE, "最低手續費": ledger.FEE_MIN, "ETF證交稅": ledger.TAX_ETF,

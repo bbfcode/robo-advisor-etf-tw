@@ -1,5 +1,5 @@
 """
-老師 2026-12-15 建議後加做的兩份對照（都是事後檢查，不改方案 D、不改 ML 的轉正判定）：
+跟全部買 0050 比、波動預測反應速度的兩份對照（2026-12-15 加做；不改 ML 的轉正判定）：
   一、跟「全部買 0050」比：每位客戶、逐年、台積電的影響、0050 的長期紀錄（robo_core/benchmark.py）
   二、波動預測反應有多快：每月更新 vs 每天更新的延遲與準度；配置時估的年波動 vs 實際（robo_core/vol_forecast.py）
 
@@ -8,13 +8,13 @@
 （優化與加分項目/資料/下載台積電.py → 台積電原始/）。
 
 輸出（預設 03_我的產出結果/期末作品_輸出/0050對照與波動預測/）：
-    0050對照_各客戶.csv        每位客戶：方案 D、全部買 0050、同樣波動的 0050＋定存
+    0050對照_各客戶.csv        每位客戶：機器人（預設方法）、全部買 0050、同樣波動的 0050＋定存
     逐年報酬.csv               4 位客戶與 0050 每年的報酬
     台積電連動.csv             逐年：0050 對台積電的斜率、R²、兩者年化波動
     波動預測_延遲與準度.csv     5 檔 × 6 種預測：延遲（交易日）、相關係數、log 誤差平方
     波動預測_摘要.csv           6 種預測的 5 檔平均
     年波動_估計vs實際_ETF.csv   每個測試年：配置時估的年波動（全部歷史／近一年／EWMA）vs 當年實際
-    年波動_估計vs實際_客戶.csv  每位客戶每年：方案 D 配置時預估的組合波動 vs 當年實際
+    年波動_估計vs實際_客戶.csv  每位客戶每年：配置時預估的組合波動 vs 當年實際
     每日波動預測.csv            5 檔每日：當下實際、之後 21 日實際、ML（每月更新）、EWMA λ=0.94（每日更新）
     摘要.json、圖_*.png
 """
@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from robo_core import benchmark, config, ledger, market, profiling, service, vol_forecast as vf  # noqa: E402
+from robo_core import benchmark, config, ledger, market, method_check, profiling, service, vol_forecast as vf  # noqa: E402
 
 FLOAT = "%.10g"
 HERE = Path(__file__).resolve().parent
@@ -107,13 +107,22 @@ def run(out):
     dv.index.name = "日期"
     write(dv, out / "每日波動預測.csv", index=True)
 
+    # ---------------- 三、配置方法跨期間檢查（改成風險平價的依據，說明書 4.4）
+    ext_all = pd.read_csv(EXTENDED, index_col=0, parse_dates=True).dropna()
+    clients = {f.split("（")[0]: service.build(a, md=md, today=today, with_oos=False)["profile"]["A"]
+               for f, a in profiling.SIM_INVESTORS.items()}
+    sleeve, share = method_check.report(md.returns, ext_all, clients)
+    write(sleeve, out / "方法驗證_股票部位.csv")
+    write(share, out / "方法驗證_股票比例.csv")
+
     main = f"EWMA λ={vf.MAIN_LAMBDA:.2f}（每日更新）"
     s = sm.set_index("預測方法")
     summary = {
-        "說明": "老師 2026-12-15 建議後加做的事後檢查；不改方案 D、不改 ML 的轉正判定",
+        "說明": "事後檢查；預設方法 2026-12-16 改為風險平價（見說明書 4.4），ML 的轉正判定不變",
         "0050_同期間": {k: float(v) for k, v in cmp[cmp["做法"] == "全部買 0050"].iloc[0][["年化報酬", "年化波動", "Sharpe", "最大回撤"]].items()},
-        "各客戶": {row["客戶"]: {"D_年化報酬": float(row["年化報酬"]), "D_Sharpe": float(row["Sharpe"])} for _, row in cmp[cmp["做法"] == "機器人（方案 D）"].iterrows()},
+        "各客戶": {row["客戶"]: {"機器人_年化報酬": float(row["年化報酬"]), "機器人_Sharpe": float(row["Sharpe"])} for _, row in cmp[cmp["做法"] == "機器人"].iterrows()},
         "同波動0050加定存": {row["客戶"]: {"0050比例": float(row["0050比例"]), "年化報酬": float(row["年化報酬"])} for _, row in cmp[cmp["做法"] == "同樣波動的 0050＋定存"].iterrows()},
+        "方法驗證_股票部位Sharpe": {f"{row['期間']}｜{row['方法']}": float(row["Sharpe"]) for _, row in sleeve.iterrows()},
         "台積電連動": {int(row["年"]): {"斜率β": float(row["斜率β"]), "R2": float(row["R2"])} for _, row in link.iterrows()},
         "0050長期": hist,
         "波動預測": {"ML每月更新_延遲中位數": float(s.loc["ML 風險線（每月更新）", "延遲中位數（交易日）"]),
@@ -138,7 +147,7 @@ def figures(out, cmp, yr, link, dv):
     # 1. 0050 對照
     fig, ax = plt.subplots(figsize=(10, 4.2))
     piv = cmp.pivot(index="客戶", columns="做法", values="年化報酬").loc[list(dict.fromkeys(cmp["客戶"]))]
-    piv = piv[["機器人（方案 D）", "同樣波動的 0050＋定存", "全部買 0050"]]
+    piv = piv[["機器人", "同樣波動的 0050＋定存", "全部買 0050"]]
     piv.plot.bar(ax=ax, color=["#1B2631", "#E58A96", config.ASSET_COLORS["0050"]], rot=0, width=0.75)
     ax.set_ylabel("年化報酬"); ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
     ax.set_title("2021-01 ～ 2026-09 樣本外：機器人 vs 0050（同樣波動的比法最公平）"); ax.legend(frameon=False)

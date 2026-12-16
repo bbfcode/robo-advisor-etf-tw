@@ -1,5 +1,6 @@
 """
-把 robo_core 的結果匯出成獨立網頁（site/）用的 JSON。網頁本身不做任何金融計算，只查表與畫圖。
+把 robo_core 的結果匯出成獨立網頁（site/）用的 JSON。網頁只查表與畫圖；唯一的公式是「配置」分頁的股票比例滑桿
+（風險平價，profile.js 的 rpAllocation，tests/test_site_parity.py 檢查它和這裡匯出的 75 組配置相同）。
 
     /usr/bin/python3 export_site.py
 
@@ -11,9 +12,12 @@ service.build_from_profile、rebalance.simulate、ledger.run、tco.summarize 算
     site/data/p/<類型>-<總分>.json  每一種輪廓的配置、紅綠燈（和配置有關的 3 項）、樣本外績效、真實帳本交易與淨值、TCO
     site/data/ml.json            ML 風險線的「天氣預報」（只有 ml_lines_report.py 的輸出存在時才產生；網頁沒有這個檔就不顯示天氣區），
                                  以及對照報告.py 的波動預測延遲（每月更新 vs 每天更新）、配置時估的年波動 vs 實際
-    meta.json 的 method          效率前緣（方案 D 的 μ、Σ，單檔上限 40%）、切點、最小變異、各 ETF 位置
-    meta.json 的 vs0050          全部買 0050 的同期間績效、台積電連動（對照報告.py）、0050 長期紀錄
-    p/*.json 的 vs0050、rebal     同樣波動的 0050＋定存、逐年報酬；每週實際權重與再平衡事件
+    meta.json 的 rp              風險平價：股票內比例、股票部位波動、上線時預期 Sharpe（網頁的「風險程度」滑桿用同一個公式即時算配置）
+    meta.json 的 prices          每檔最新官方收盤價（網頁依投入金額算要買幾股）
+    meta.json 的 volmon          每檔 ETF 每日的 EWMA 波動（λ=0.94）與當下實際波動、2021 年以來的中位數（風險分頁的波動監測）
+    meta.json 的 advisor         四位示範客戶的顧問總表與再平衡門檻比較（3／5／8／10 個百分點）
+    meta.json 的 vs0050          全部買 0050 的同期間績效、台積電占 0050 的權重
+    p/*.json 的 vs0050、rebal     同樣波動的 0050＋定存、逐年報酬；每週實際權重與再平衡事件；vol_years 每年實際波動
 
 問卷計分在瀏覽器做（site/js/scoring.js 是作業一的同一份檔案），tests/test_site_parity.py 用 Node 比對瀏覽器與 Python。
 輸出不含執行時間，同樣的程式與資料重跑，檔案逐位元相同。
@@ -114,7 +118,7 @@ def vol_speed(codes):
                        (("now", "當下實際"), ("ml", "ML每月更新"), ("ewma", "EWMA每日更新"))} for c in codes},
         "score": {c: {k: {"lag": int(ev.loc[(c, m), "延遲（交易日）"]), "corr": r(ev.loc[(c, m), "相關係數"], 3)}
                       for k, m in pick.items()} for c in codes},
-        "annual": {c: [[int(x["年"]), r(x["估計_全部歷史（方案D）"], 4), r(x["估計_近一年"], 4), r(x["實際"], 4)]
+        "annual": {c: [[int(x["年"]), r(x["估計_全部歷史（配置用）"], 4), r(x["估計_近一年"], 4), r(x["實際"], 4)]
                        for _, x in ann[ann["ETF"] == c].iterrows()] for c in codes},
     }}
 
@@ -131,6 +135,10 @@ def one(md, final, tol, closes, divs, wx=None):
     r0050 = md.returns["0050.TW"].loc[dD.index]
     cmp = benchmark.compare(dD, r0050).set_index("做法")
     mix = cmp.loc["同樣波動的 0050＋定存"]
+    mix_d = benchmark.same_risk_mix(r0050, cmp.loc["機器人", "年化波動"])[0]
+    mix_nav = pd.concat([pd.Series([NAV0], index=[nav.index[0]]), NAV0 * (1 + mix_d).cumprod()])
+    wk = pd.Series(mix_nav.index, index=mix_nav.index).groupby(mix_nav.index.to_period("W")).max()
+    mix_nav = mix_nav.loc[sorted(set(wk) | {mix_nav.index[0]})]
     yr = benchmark.yearly({"you": dD, "0050": r0050})
     return {
         "type": final, "tol": tol, "A": r(rec["profile"]["A"], 4),
@@ -147,8 +155,10 @@ def one(md, final, tol, closes, divs, wx=None):
         "reconcile": {k: r(v) if isinstance(v, float) else v for k, v in ledger.reconcile(book, sim, NAV0).items()},
         "tco": {k: r(v, 2) for k, v in tco.summarize(book).items()},
         "vs0050": {"mix_w": r(mix["0050比例"], 4), "mix": {k: r(mix[k]) for k in ("年化報酬", "年化波動", "Sharpe", "最大回撤")},
-                   "years": [[int(y), r(a), r(b)] for y, a, b in zip(yr.index, yr["you"], yr["0050"])]},
+                   "years": [[int(y), r(a), r(b)] for y, a, b in zip(yr.index, yr["you"], yr["0050"])],
+                   "nav": [[d.strftime("%Y-%m-%d"), r(v, 0)] for d, v in mix_nav.items()]},
         "rebal": rebal_view(book, tr, rec["targets"], sim),
+        "vol_years": [[int(y), r(v, 4)] for y, v in (dD.groupby(dD.index.year).std() * np.sqrt(config.TRADING_DAYS)).items()],
         **({"weather_k": r(weather_k(rec, wx, md), 4)} if wx else {}),
     }
 
@@ -183,6 +193,8 @@ def meta(md, closes):
     nav0050 = pd.concat([pd.Series([NAV0], index=[first]), nav0050])
     return {
         "today": TODAY, "price_asof": str(md.returns.index[-1].date()),
+        "history_from": str(md.returns.index[0].date()),
+        "default_method": config.DEFAULT_METHOD, "model_version": config.MODEL_VERSION,
         "holdings_asof": [str(d) for d in service.analytics.holdings_dates()],
         "oos_period": [str(nav0050.index[0].date()), str(md.returns.index[-1].date())],   # 起日＝建倉日（第一個報酬日的前一個交易日）
         "oos_first_return": str(nav0050.index[1].date()),
@@ -199,21 +211,57 @@ def meta(md, closes):
                       for k, t, o in profiling.QUESTIONS],
         "demo": {name: ans for name, ans in profiling.SIM_INVESTORS.items()},
         "benchmark_0050": [[d.strftime("%Y-%m-%d"), r(v, 0)] for d, v in nav0050.items()],
-        "method": method_meta(md),
+        "rp": rp_meta(md),
+        "prices": {c: [closes.index[-1].strftime("%Y-%m-%d"), r(closes[c].iloc[-1], 2)] for c in config.SHORT},
+        "volmon": volmon_meta(),
+        "advisor": advisor_meta(md, closes),
         "vs0050": vs0050_meta(md),
     }
 
 
-def method_meta(md):
-    """效率前緣（作業二）：方案 D 的 μ（Bayes-Stein 收縮）與 Σ、單檔上限 40%；網頁把每位客戶的配置點在旁邊"""
-    md_d = market.bayes_stein(md)[0]
-    f = optimize.efficient_frontier(md_d, cap=config.WEIGHT_CAP, points=40)
-    vol = np.sqrt(np.diag(md_d.Sigma))
-    return {"frontier": [[r(v, 4), r(x, 4)] for v, x in zip(f["f_vol"], f["f_ret"])],
-            "tangency": [r(md_d.vol(f["w_tan"]), 4), r(md_d.ret(f["w_tan"]), 4)],
-            "mvp": [r(md_d.vol(f["w_mvp"]), 4), r(md_d.ret(f["w_mvp"]), 4)],
-            "etfs": [[c, r(v, 4), r(m, 4)] for c, v, m in zip(config.SHORT, vol, md_d.mu)],
-            "cap": config.WEIGHT_CAP, "turnover": config.TURNOVER_LIMIT}
+def rp_meta(md):
+    """風險平價的即時公式：股票比例 s = min(1, SR ÷ (A·σp))，股票內比例 = w；網頁滑桿用它，test_site_parity 檢查和 p/*.json 一致"""
+    w = optimize.risk_parity(market.bayes_stein(md)[0])
+    return {"w": [r(x, 8) for x in w], "sigma": r(float(np.sqrt(w @ md.Sigma @ w)), 8),
+            "vols": [r(x, 6) for x in np.sqrt(np.diag(md.Sigma))],
+            "sr0": r(optimize.launch_sharpe(md.returns), 8), "launch_year": config.LAUNCH_YEAR, "rf": config.RF}
+
+
+def volmon_meta():
+    """風險分頁的波動監測：只用目前的方法（EWMA λ=0.94，每天更新），和當下實際波動（前後各 10 個交易日）比"""
+    f = REPORT / "每日波動預測.csv"
+    if not f.exists():
+        return None
+    dv = pd.read_csv(f, encoding="utf-8-sig", index_col=0).dropna(how="all")
+    out = {"dates": list(dv.index), "series": {}, "now": {}, "typical": {}}
+    for c in config.SHORT:
+        e = dv[f"{c}_EWMA每日更新"]
+        out["series"][c] = {"ewma": [r(x, 3) for x in e], "real": [r(x, 3) for x in dv[f"{c}_當下實際"]]}
+        out["now"][c] = r(e.dropna().iloc[-1], 4)
+        out["typical"][c] = r(e.median(), 4)
+    return out
+
+
+ADVISOR_BANDS = (0.03, 0.05, 0.08, 0.10)
+
+
+def advisor_meta(md, closes):
+    """顧問分頁：四位示範客戶各自的現況，以及再平衡門檻改成 3／5／8／10 個百分點時的結果（權重回測、單邊成本 10 bps）"""
+    rows = []
+    for full, ans in profiling.SIM_INVESTORS.items():
+        prof = profiling.profile_with_A(ans)
+        rec = service.build_from_profile(prof, config.DEFAULT_METHOD, md=md, today=pd.Timestamp(TODAY).date(), with_rebalance=False)
+        bands = []
+        for b in ADVISOR_BANDS:
+            sim = rebalance.simulate(md.returns, rec["targets"], POLICY, band=b, cost=COST)
+            m = analytics.metrics(sim["daily"], config.RF)
+            ts = rebalance.turnover_summary(sim, COST)
+            bands.append({"band": b, "n": int(sim["n_trades"]), "turnover": r(ts["單邊週轉率（年）"], 4),
+                          "ret": r(m["年化報酬"]), "vol": r(m["年化波動"]), "sharpe": r(m["Sharpe"], 4), "mdd": r(m["最大回撤"]),
+                          "max_drift": r(sim["max_drift"], 4)})
+        rows.append({"name": full, "type": prof["type"], "A": r(prof["A"], 4), "key": f"{prof['final']}-{prof['tol_total']}",
+                     "overall": rec["overall"], "lights": rec["lights"], "bands": bands})
+    return rows
 
 
 def vs0050_meta(md):

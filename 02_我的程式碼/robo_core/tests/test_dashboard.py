@@ -41,9 +41,9 @@ class Dashboard(unittest.TestCase):
         at = _run(AppTest.from_file(APP, default_timeout=120))
         self.assertEqual(at.tabs[6].label, "再平衡監控")
         self.assertEqual(len(at.exception), 0, [e.value for e in at.exception])
-        # 預設客戶是側欄選單的第一位模擬客戶、方案 D、區間式 5 百分點、成本 0.3%
+        # 預設客戶是側欄選單的第一位模擬客戶、預設方法（風險平價）、區間式 5 百分點、成本 0.3%
         md = market.load_market()
-        tg = service.build(profiling.SIM_INVESTORS[list(profiling.SIM_INVESTORS)[0]], "D")["targets"]
+        tg = service.build(profiling.SIM_INVESTORS[list(profiling.SIM_INVESTORS)[0]], config.DEFAULT_METHOD)["targets"]
         sim = rebalance.simulate(md.returns, tg, "band", band=0.05, cost=0.003)
         from robo_core import ledger
         want = ledger.run(sim, list(tg.columns))["trades"]
