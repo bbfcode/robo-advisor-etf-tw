@@ -1,6 +1,6 @@
 # robo_core：理財機器人共用核心
 
-作業一到三與期末專案共用的計算核心。它解決的問題：同一套計算（報酬、共變異數、最佳化、問卷規則）原本在作業三和兩個加分模組各複製一份，改一處要改多處。
+作業一到三與期末專案共用的計算核心。它解決的問題：同一套計算（報酬、共變異數、最佳化、問卷規則）原本在作業三和兩個研究模組各複製一份，改一處要改多處。
 
 ## 檔案分工
 
@@ -19,10 +19,11 @@ ledger.py     真實帳本：證交所收盤價、整數股、手續費 0.1425%�
 tco.py        持有總成本：ETF 內扣費用（只揭露，不重扣）＋帳本實付手續費與稅
 ../dashboard/app.py    Streamlit 儀表板：`python3 -m streamlit run dashboard/app.py`（http://127.0.0.1:8791；需 `pip3 install --user streamlit`）
 ../export_site.py ＋ ../site/  獨立網頁：75 種輪廓預先算好成 JSON，瀏覽器只用作業一 scoring.js 計分與查表
+../更新價格.py                  回測之後的最新收盤價（site/data/live.json），GitHub Actions 每週六自動更新；不改回測
 registry.py   註冊表：新增預期報酬來源或分析模組，不必改既有程式（見「新作業怎麼加進來」）
-tests/        這裡的測試數以 `python3 -m unittest discover` 輸出為準（目前 227 個）
+tests/        這裡的測試數以 `python3 -m unittest discover` 輸出為準（目前 230 個）
 ../run_backtest.py   一鍵重現：固定資料與參數，輸出回測、交易紀錄、週轉率與 manifest（SHA-256），`--check` 逐檔比對
-../優化與加分項目/資料/清理價格資料.py  由作業三原始價格檔產生已驗證價格檔（逐日對證交所官方收盤與除權息：刪 1 天、補 3 天、修 19 筆日報酬）
+../研究模組/資料/清理價格資料.py  由作業三原始價格檔產生已驗證價格檔（逐日對證交所官方收盤與除權息：刪 1 天、補 3 天、修 19 筆日報酬）
 ml_views.py   機器學習形成 BL 觀點：特徵工程、Lasso／Ridge（numpy 自寫）、時間序列 CV、歷史校準 Q 與 Ω、逐月回測、置換檢定
 ../ml_report.py  第一版 ML 觀點的表與圖（已由兩條線取代，說明書 8.1 引用它的診斷）
 ml_data.py    機器學習延伸訓練資料：證交所 2004 起（MI_INDEX、STOCK_DAY、TWT49U 自己還原）、代理指數、FRED、央行定存；不連網重建
@@ -48,13 +49,13 @@ w, cash, er, vol = optimize.optimal_portfolio(md, p["A"], cap=0.40)
 ## 作業 ↔ 模組對照表（活文件：新作業來時加一列）
 
 ```text
-作業／加分            程式位置                                   測試                          儀表板
+作業／延伸            程式位置                                   測試                          儀表板
 作業一 問卷           profiling.py（規則另有 JS 版給網頁）       test_js_parity、迴歸           問卷與 A
 作業二 MPT、MVP       market.py、optimize.py                    迴歸                          配置與風險
 作業三 問卷→A→配置    profiling.py、optimize.py、service.allocate 迴歸、test_service_audit       總覽、問卷與 A
 作業四 Black-Litterman black_litterman.py、service（註冊來源 BL）  test_black_litterman、test_bl_integration、JS 對照  觀點（BL）
-加分 風險預算/重疊/壓力 analytics.py、stress.py（已註冊模組）    test_rebalance_stress 等       配置與風險、壓力測試
-加分 樣本外/估計改進/再平衡 walkforward.py、rebalance.py、market.bayes_stein  test_walkforward 等  回測與再平衡
+延伸 風險預算/重疊/壓力 analytics.py、stress.py（已註冊模組）    test_rebalance_stress 等       配置與風險、壓力測試
+延伸 樣本外/估計改進/再平衡 walkforward.py、rebalance.py、market.bayes_stein  test_walkforward 等  回測與再平衡
 稽核                  audit.py                                  test_service_audit            稽核與限制
 ```
 

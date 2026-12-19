@@ -5,7 +5,7 @@
 
 執行：/usr/bin/python3 對照報告.py [--out 資料夾]
 需要先有 ML 風險線的輸出（ml_lines_report.py → ML兩條線/風險線_預測波動.csv），以及台積電原始資料
-（優化與加分項目/資料/下載台積電.py → 台積電原始/）。
+（研究模組/資料/下載台積電.py → 台積電原始/）。
 
 輸出（預設 03_我的產出結果/期末作品_輸出/0050對照與波動預測/）：
     0050對照_各客戶.csv        每位客戶：機器人（預設方法）、全部買 0050、同樣波動的 0050＋定存
@@ -31,8 +31,8 @@ from robo_core import benchmark, config, ledger, market, method_check, profiling
 
 FLOAT = "%.10g"
 HERE = Path(__file__).resolve().parent
-TSMC_RAW = HERE / "優化與加分項目" / "資料" / "台積電原始"
-EXTENDED = HERE / "優化與加分項目" / "資料" / "ML訓練資料" / "日報酬_延伸.csv"
+TSMC_RAW = HERE / "研究模組" / "資料" / "台積電原始"
+EXTENDED = HERE / "研究模組" / "資料" / "ML訓練資料" / "日報酬_延伸.csv"
 ML_FC = config.FINAL_OUT / "ML兩條線" / "風險線_預測波動.csv"
 TODAY = "2026-10-01"            # 和 run_backtest、export_site 相同
 

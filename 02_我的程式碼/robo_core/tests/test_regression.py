@@ -85,7 +85,7 @@ class AnalyticsChecks(unittest.TestCase):
     def test_overlap_numbers_match_bonus_module(self):
         h, _ = analytics.load_holdings()
         ov = analytics.overlap_matrix(h, config.SHORT)
-        self.assertAlmostEqual(ov.loc["0050", "0056"], 0.1825, delta=1e-4)    # 加分模組：18.25%（顯示為 18.2%）
+        self.assertAlmostEqual(ov.loc["0050", "0056"], 0.1825, delta=1e-4)    # 持股重疊檢查：18.25%（顯示為 18.2%）
         self.assertAlmostEqual(ov.loc["00646", "00757"], 0.3399, delta=1e-4)  # 手算 7.58+7.19+6.13+3.88+2.52+2.30+2.06+1.33+0.59+0.41 = 33.99%
         self.assertEqual(ov.loc["00635U"].drop("00635U").sum(), 0.0)          # 黃金期貨沒有股票
 

@@ -1,6 +1,8 @@
 """
-把 robo_core 的結果匯出成獨立網頁（site/）用的 JSON。網頁只查表與畫圖；唯一的公式是「配置」分頁的股票比例滑桿
-（風險平價，profile.js 的 rpAllocation，tests/test_site_parity.py 檢查它和這裡匯出的 75 組配置相同）。
+把 robo_core 的結果匯出成獨立網頁（site/）用的 JSON。網頁只查表與畫圖；瀏覽器裡的公式只有兩個，都有測試和 Python 比對：
+「配置」分頁的股票比例滑桿（風險平價，profile.js 的 rpAllocation ＝ 這裡匯出的 75 組配置），
+「每月投入」分頁的下單股數（現金流式再平衡，profile.js 的 monthlyOrders ＝ rebalance.cashflow_orders）。
+最新價格另外由 更新價格.py 寫進 site/data/live.json（回測與帳本不動）。
 
     /usr/bin/python3 export_site.py
 
@@ -10,13 +12,13 @@ service.build_from_profile、rebalance.simulate、ledger.run、tco.summarize 算
 
     site/data/meta.json          ETF 名稱與代表色、費用率與出處、問卷題目、示範客戶、紅綠燈門檻、資料期間、比較基準
     site/data/p/<類型>-<總分>.json  每一種輪廓的配置、紅綠燈（和配置有關的 3 項）、樣本外績效、真實帳本交易與淨值、TCO
-    site/data/ml.json            ML 風險線的「天氣預報」（只有 ml_lines_report.py 的輸出存在時才產生；網頁沒有這個檔就不顯示天氣區），
-                                 以及對照報告.py 的波動預測延遲（每月更新 vs 每天更新）、配置時估的年波動 vs 實際
     meta.json 的 rp              風險平價：股票內比例、股票部位波動、上線時預期 Sharpe（網頁的「風險程度」滑桿用同一個公式即時算配置）
     meta.json 的 prices          每檔最新官方收盤價（網頁依投入金額算要買幾股）
     meta.json 的 volmon          每檔 ETF 每日的 EWMA 波動（λ=0.94）與當下實際波動、2021 年以來的中位數（風險分頁的波動監測）
     meta.json 的 advisor         四位示範客戶的顧問總表與再平衡門檻比較（3／5／8／10 個百分點）
     meta.json 的 vs0050          全部買 0050 的同期間績效、台積電占 0050 的權重
+    meta.json 的 ml、method_check  機器學習兩條線的特徵、選擇結果與判定；2010–2020 方法驗證（績效分頁「試過的方法」）
+    p/*.json 的 hold              帳本最後一天的股數與定存（搭配 live.json 算今天的市值與偏離）
     p/*.json 的 vs0050、rebal     同樣波動的 0050＋定存、逐年報酬；每週實際權重與再平衡事件；vol_years 每年實際波動
 
 問卷計分在瀏覽器做（site/js/scoring.js 是作業一的同一份檔案），tests/test_site_parity.py 用 Node 比對瀏覽器與 Python。
@@ -55,75 +57,48 @@ ML_OUT = config.FINAL_OUT / "ML兩條線"
 REPORT = config.FINAL_OUT / "0050對照與波動預測"          # 對照報告.py 的輸出
 
 
-def ml_forecast(md):
-    """讀 ML 風險線的輸出；沒有就回傳 None（網頁不顯示天氣區）"""
-    f = ML_OUT / "風險線_預測波動.csv"
-    if not (f.exists() and (ML_OUT / "轉正判定.json").exists()):
+def ml_card():
+    """績效分頁「試過的方法」的機器學習兩條線：預測什麼、用哪些特徵、模型選了哪些、照預先登記的規則判定的結果（ml_lines_report.py 的輸出）"""
+    if not (ML_OUT / "轉正判定.json").exists():
         return None
-    fc = pd.read_csv(f, encoding="utf-8-sig", index_col=0)
-    last = fc.index[-1]
-    assert fc.filter(like="實際_").loc[last].isna().all(), "最後一列應該是還沒發生的下個月"
-    assert pd.Timestamp(last) == md.returns.index[-1], f"預測月底 {last} ≠ 價格資料最後一天"
-    return {"asof": last, "fc": fc, "D": fc.filter(like="預測_").loc[last].values,
-            "R": md.returns.iloc[-config.TRADING_DAYS:].corr().values}
-
-
-def weather_k(rec, wx, md):
-    """網頁上這個輪廓「今天的配置」下個月的風險線比例 k（和 ml_lines.risk_targets 同一個公式）：
-    σ* 用算出這組配置的同一個 Σ（全部資料），σ̂ 用預測波動與近 252 日相關係數"""
-    from robo_core import ml_lines
-    wr = np.asarray(rec["alloc"]["w6"][:-1], float)
-    return ml_lines.risk_scale(wr, md.Sigma, wx["D"], wx["R"])
-
-
-def ml_meta(wx):
-    v = json.loads((ML_OUT / "轉正判定.json").read_text())
+    verdict = json.loads((ML_OUT / "轉正判定.json").read_text())
+    feats = pd.read_csv(ML_OUT / "特徵說明.csv", encoding="utf-8-sig")
+    out = {}
+    for line, f_imp in (("報酬線", "報酬線_特徵重要度.csv"), ("風險線", "風險線_特徵重要度.csv")):
+        imp = pd.read_csv(ML_OUT / f_imp, encoding="utf-8-sig").set_index("特徵")
+        desc = (feats[feats["哪條線"] == line].set_index("特徵")["財經理由"].str.split("：").str[0]
+                .str.replace(r"（[^）]*）", "", regex=True).str.strip())
+        rank = ((imp["XGBoost_平均名次"] + imp["LightGBM_平均名次"]) / 2).sort_values()
+        v = verdict[line]
+        out[line] = {
+            "n_features": int(len(desc)),
+            "top": [[f, desc.get(f, f), r(imp.loc[f, "Lasso_選中比例"], 3)] for f in rank.index[:6]],
+            "lasso_any": bool((imp["Lasso_選中比例"] > 0).any()),
+            "sharpe_ml": r(v["真實版平均Sharpe"], 4), "sharpe_d": r(v["方案D平均Sharpe"], 4),
+            "cond": [bool(v["條件1_四位客戶Sharpe都不輸方案D"]), bool(v["條件2_四位客戶最大回撤都較小"]), bool(v["條件3_通過"])],
+            "perm_p": r(v["條件3_置換檢定p值"], 4), "adopted": bool(v["轉正"]),
+        }
+    sig = pd.read_csv(ML_OUT / "報酬線_訊號品質.csv", encoding="utf-8-sig").set_index("模型")
     vq = pd.read_csv(ML_OUT / "風險線_預測品質.csv", encoding="utf-8-sig").set_index("模型")
-    rv = pd.read_csv(ML_OUT / "風險線_各模型客戶表現.csv", encoding="utf-8-sig").set_index("風險預測")
-    fc, last = wx["fc"], wx["asof"]
-    nxt = (pd.Timestamp(last) + pd.offsets.MonthBegin(1)).strftime("%Y-%m")
-    codes = config.SHORT
-    return {
-        "asof": last, "month": nxt,
-        "forecast": {c: r(fc.loc[last, f"預測_{c}"], 4) for c in codes},
-        "last_actual": {c: r(fc[f"實際_{c}"].dropna().iloc[-1], 4) for c in codes},
-        "last_actual_month": (pd.Timestamp(fc[f"實際_{codes[0]}"].dropna().index[-1]) + pd.offsets.MonthBegin(1)).strftime("%Y-%m"),
-        "median_actual": {c: r(fc[f"實際_{c}"].median(), 4) for c in codes},
-        "track_0050": [[d, r(a, 4), r(b, 4)] for d, a, b in zip(fc.index, fc["預測_0050"], fc["實際_0050"])],
-        "adopted": bool(v["風險線"]["轉正"]),
-        "sharpe_ml": r(v["風險線"]["真實版平均Sharpe"], 4), "sharpe_d": r(v["風險線"]["方案D平均Sharpe"], 4),
-        "perm_p": r(v["風險線"]["條件3_置換檢定p值"], 4),
-        "r2_vs_naive": r(vq.loc["合併版（正式）", "相對naive的R2"], 4),
-        "corr": r(vq.loc["合併版（正式）", "相關係數"], 4),
-        "sharpe_naive": r(rv.loc["下個月＝本月（naive 對照）", "4位客戶平均Sharpe"], 4),
-        "tracks": {c: [[d, r(a, 4), r(b, 4)] for d, a, b in zip(fc.index, fc[f"預測_{c}"], fc[f"實際_{c}"])] for c in codes},
-        **vol_speed(codes),
-    }
+    s = json.loads((ML_OUT / "摘要.json").read_text())["報酬線合併版"]
+    out["報酬線"]["quality"] = {"rank_ic": r(s["平均每月Rank_IC"], 4), "t": r(s["Rank_IC的NW_t"], 3), "pos": r(s["Rank_IC為正的月份比例"], 3)}
+    out["風險線"]["quality"] = {"r2_vs_naive": r(vq.loc["合併版（正式）", "相對naive的R2"], 4), "corr": r(vq.loc["合併版（正式）", "相關係數"], 4),
+                              "corr_naive": r(vq.loc["下個月＝本月（naive 對照）", "相關係數"], 4)}
+    out["models"] = [m for m in sig.index if "合併" not in m]
+    return out
 
 
-def vol_speed(codes):
-    """對照報告.py 的波動預測延遲：每日序列（當下實際、ML 每月更新、EWMA 每日更新）、各檔延遲與準度、年波動估計 vs 實際"""
-    f = REPORT / "每日波動預測.csv"
+def method_check_meta():
+    """2010–2020 方法驗證（對照報告.py；選方法時沒用到的資料）：股票部位各方法的年化報酬、波動、Sharpe、最大回撤"""
+    f = REPORT / "方法驗證_股票部位.csv"
     if not f.exists():
-        return {}
-    dv = pd.read_csv(f, encoding="utf-8-sig", index_col=0)
-    ev = pd.read_csv(REPORT / "波動預測_延遲與準度.csv", encoding="utf-8-sig", dtype={"ETF": str})
-    ann = pd.read_csv(REPORT / "年波動_估計vs實際_ETF.csv", encoding="utf-8-sig", dtype={"ETF": str})
-    keep = dv.dropna(how="all")
-    pick = {"ml": "ML 風險線（每月更新）", "ewma": "EWMA λ=0.94（每日更新）", "fast": "EWMA λ=0.90（每日更新）"}
-    ev = ev.set_index(["ETF", "預測方法"])
-    return {"speed": {
-        "dates": list(keep.index),
-        "series": {c: {k: [r(x, 3) for x in keep[f"{c}_{col}"]] for k, col in
-                       (("now", "當下實際"), ("ml", "ML每月更新"), ("ewma", "EWMA每日更新"))} for c in codes},
-        "score": {c: {k: {"lag": int(ev.loc[(c, m), "延遲（交易日）"]), "corr": r(ev.loc[(c, m), "相關係數"], 3)}
-                      for k, m in pick.items()} for c in codes},
-        "annual": {c: [[int(x["年"]), r(x["估計_全部歷史（配置用）"], 4), r(x["估計_近一年"], 4), r(x["實際"], 4)]
-                       for _, x in ann[ann["ETF"] == c].iterrows()] for c in codes},
-    }}
+        return None
+    t = pd.read_csv(f, encoding="utf-8-sig")
+    return [[x["期間"].split("（")[0], x["方法"], r(x["年化報酬"], 4), r(x["年化波動"], 4), r(x["Sharpe"], 4), r(x["最大回撤"], 4)]
+            for _, x in t.iterrows()]
 
 
-def one(md, final, tol, closes, divs, wx=None):
+def one(md, final, tol, closes, divs):
     rec = service.build_from_profile(profile_for(final, tol), config.DEFAULT_METHOD, md=md,
                                      today=pd.Timestamp(TODAY).date(), with_rebalance=False)
     sim = rebalance.simulate(md.returns, rec["targets"], POLICY, band=BAND, cost=COST)
@@ -159,8 +134,15 @@ def one(md, final, tol, closes, divs, wx=None):
                    "nav": [[d.strftime("%Y-%m-%d"), r(v, 0)] for d, v in mix_nav.items()]},
         "rebal": rebal_view(book, tr, rec["targets"], sim),
         "vol_years": [[int(y), r(v, 4)] for y, v in (dD.groupby(dD.index.year).std() * np.sqrt(config.TRADING_DAYS)).items()],
-        **({"weather_k": r(weather_k(rec, wx, md), 4)} if wx else {}),
+        "hold": hold_view(book),
     }
+
+
+def hold_view(book):
+    """帳本最後一天的持股與定存（網頁用最新收盤價算「今天的市值」與偏離；假設之後不再交易）"""
+    last = book["daily"].iloc[-1]
+    return {"date": book["daily"].index[-1].strftime("%Y-%m-%d"), "shares": [int(last[f"{c}_股數"]) for c in config.SHORT],
+            "cash": r(last["現金與定存"], 2), "nav": r(last["淨值"], 2)}
 
 
 def rebal_view(book, tr, targets, sim):
@@ -216,6 +198,8 @@ def meta(md, closes):
         "volmon": volmon_meta(),
         "advisor": advisor_meta(md, closes),
         "vs0050": vs0050_meta(md),
+        "ml": ml_card(),
+        "method_check": method_check_meta(),
     }
 
 
@@ -290,12 +274,9 @@ def main():
     md = market.load_market()
     closes, divs = ledger.official_closes(), ledger.dividends()
     dump(meta(md, closes), SITE / "data" / "meta.json")
-    wx = ml_forecast(md)
-    if wx:
-        dump(ml_meta(wx), SITE / "data" / "ml.json")
     for final in (1, 2, 3):
         for tol in range(6, 31):
-            dump(one(md, final, tol, closes, divs, wx), SITE / "data" / "p" / f"{final}-{tol}.json")   # 75 個檔名固定，每次全部覆寫
+            dump(one(md, final, tol, closes, divs), SITE / "data" / "p" / f"{final}-{tol}.json")   # 75 個檔名固定，每次全部覆寫
     shutil.copyfile(Path(__file__).resolve().parent / "作業一_投資人風險輪廓問卷" / "scoring.js", SITE / "js" / "scoring.js")
     print("已輸出到", SITE / "data")
 

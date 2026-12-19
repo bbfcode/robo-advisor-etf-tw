@@ -22,6 +22,7 @@
     <nav class="tabs" id="tabs" aria-label="功能" hidden>
       <a href="#/overview" data-view="overview">總覽</a>
       <a href="#/alloc" data-view="alloc">配置</a>
+      <a href="#/monthly" data-view="monthly">每月投入</a>
       <a href="#/perf" data-view="perf">績效</a>
       <a href="#/rebal" data-view="rebal">再平衡</a>
       <a href="#/risk" data-view="risk">風險</a>
@@ -84,6 +85,7 @@
       <p class="hero-who" id="o-who"></p>
       <p class="hero-num" id="o-value"></p>
       <p class="hero-sub" id="o-change"></p>
+      <div class="live-strip" id="o-live" hidden></div>
     </div>
     <div class="card chart-card">
       <div class="chart-head">
@@ -103,7 +105,7 @@
       <div class="card">
         <h3>現在的配置</h3>
         <div class="mini-alloc" id="o-alloc"></div>
-        <a class="more" href="#/alloc">調整與下單股數 →</a>
+        <a class="more" href="#/monthly">這個月要買什麼 →</a>
       </div>
     </div>
   </section>
@@ -142,6 +144,38 @@
     </div>
   </section>
 
+  <!-- 每月投入 -->
+  <section class="view" id="v-monthly" hidden>
+    <div class="grid2 wide-left">
+      <div class="card">
+        <div class="amount">
+          <label for="m-amount">每月投入</label>
+          <div class="money-in"><span>NT$</span><input id="m-amount" inputmode="numeric" autocomplete="off"></div>
+        </div>
+        <p class="label">你現在持有</p>
+        <div class="chips" id="m-src" role="group" aria-label="目前持股">
+          <button class="chip" type="button" data-s="demo">示範帳戶的持股</button>
+          <button class="chip" type="button" data-s="zero">還沒開始投資</button>
+          <button class="chip" type="button" data-s="mine">我自己輸入</button>
+        </div>
+        <div class="hold-in" id="m-hold"></div>
+        <p class="foot" id="m-src-note"></p>
+      </div>
+      <div class="card">
+        <h3>這個月要買</h3>
+        <p class="sub" id="m-sub"></p>
+        <div class="table-scroll"><table class="holdings" id="m-table"></table></div>
+        <p class="foot" id="m-foot"></p>
+      </div>
+    </div>
+    <div class="card">
+      <h3>買完之後離目標多遠</h3>
+      <p class="sub">新錢優先補比例不夠的那幾檔，不賣任何一檔，所以不用付證交稅。灰色是買之前，彩色是買之後，直線是目標。</p>
+      <div class="wbars" id="m-bars"></div>
+      <p class="note-line" id="m-verdict"></p>
+    </div>
+  </section>
+
   <!-- 績效 -->
   <section class="view" id="v-perf" hidden>
     <div class="card chart-card">
@@ -167,6 +201,17 @@
       <ol class="ledger" id="p-ledger"></ol>
       <button class="link" id="p-more" type="button">顯示更多</button>
     </div>
+    <div class="card">
+      <h3>為什麼用風險平價</h3>
+      <p class="sub" id="p-meth-sub"></p>
+      <div class="table-scroll"><table class="cmp" id="p-meth"></table></div>
+      <p class="foot" id="p-check"></p>
+    </div>
+    <div class="card">
+      <h3>機器學習試過了，沒有採用</h3>
+      <p class="sub">兩條線都在看結果之前先寫好判定規則（2026-12-08 預先登記），三個條件全部通過才會換掉原本的方法。比較對象是當時的方法（方案 D）。</p>
+      <div class="ml-grid" id="p-ml"></div>
+    </div>
   </section>
 
   <!-- 再平衡 -->
@@ -174,8 +219,9 @@
     <div class="kpis" id="b-kpis"></div>
     <div class="card">
       <h3>現在離目標多遠</h3>
-      <p class="sub">任何一檔偏離目標超過 5 個百分點，隔天就把全部調回目標；每年第一個交易日換上新目標。</p>
+      <p class="sub" id="b-drift-sub"></p>
       <div class="drift" id="b-drift"></div>
+      <div id="b-alert"></div>
     </div>
     <div class="card">
       <h3>比例怎麼變</h3>
@@ -206,7 +252,7 @@
     </div>
     <div class="card">
       <h3>市場現在晃不晃</h3>
-      <p class="sub">每天更新的波動估計（EWMA），和這檔 ETF 平常的水準比。</p>
+      <p class="sub" id="r-tiles-sub">每天更新的波動估計（EWMA），和這檔 ETF 平常的水準比。</p>
       <div class="vol-tiles" id="r-tiles"></div>
       <div class="chart" id="r-chart"></div>
       <div class="keys" id="r-keys"></div>
@@ -269,10 +315,11 @@
     <li><b>股票內怎麼分：風險平價</b><span>每檔 ETF 的比例和它的波動成反比，波動大的放少一點。不去猜哪一檔會漲，因為過去的測試顯示「猜報酬」是最容易出錯的地方。</span></li>
     <li><b>股票和定存各放多少：看你的 A</b><span>依馬可維茲的效用 U = 報酬 − A/2 × 波動²，股票比例 = 預期 Sharpe ÷（A × 股票波動），上限 100%、不借錢。預期 Sharpe 只在 2021 年上線時估一次（1.11），之後固定，不追著短期漲跌改。</span></li>
     <li><b>維持：偏離才調</b><span>每年第一個交易日換上新目標；年中任何一檔偏離目標超過 5 個百分點才調整，用前一個交易日的收盤價、整數股、實際手續費與證交稅記帳。</span></li>
-    <li><b>成績怎麼算</b><span>從 2021 年起每年只用當時以前的資料配置，隔年才面對沒看過的報酬。和「同樣波動的 0050＋定存」比，四位示範客戶都小幅勝出、跌幅也較小；單看報酬追不上全部買 0050，因為 0050 的波動比大多數人能接受的高。</span></li>
+    <li><b>每月投入：新錢補不夠的那檔</b><span>每月投入的錢先買比例低於目標的 ETF，不用賣，省手續費和證交稅；股數以零股計算。</span></li>
+    <li><b>成績怎麼算</b><span>從 2021 年起每年只用當時以前的資料配置，隔年才面對沒看過的報酬；回測到 2026/09/30，之後的價格每週從證交所自動更新，只用來算今天的市值，不改回測。和「同樣波動的 0050＋定存」比，四位示範客戶都小幅勝出、跌幅也較小；單看報酬追不上全部買 0050，因為 0050 的波動比大多數人能接受的高。</span></li>
     <li><b>試過但沒採用</b><span>原本的做法是先估各檔報酬再最佳化（方案 D），在 2021–2026 同風險下輸 0050；也試過機器學習預測報酬與波動，都沒通過事先寫好的規則。改用風險平價是看過結果後決定的，所以另外用 2010–2020 的資料檢查，同樣贏 0050。</span></li>
   </ol>
-  <p class="foot">資料：證交所官方收盤價與除權息、投信投顧公會費用率、ETF 持股（2026-11-05）。課程作品示範，不構成投資建議。</p>
+  <p class="foot" id="how-foot">資料：證交所官方收盤價與除權息、投信投顧公會費用率、ETF 持股（2026-11-05）。課程作品示範，不構成投資建議。</p>
 </dialog>
 
 <script src="vendor/lightweight-charts.standalone.production.js"></script>

@@ -222,3 +222,48 @@ def net_benefit(returns, targets, A, policy="band", band=0.05, cost=0.001, rf=RF
     value, drag = ce(g) - ce(base), ce(g) - ce(n)
     return {"策略": policy, "回到哪裡": restore, "A": A, "風險改善價值": value, "交易成本": drag, "淨效益": value - drag,
             "年化波動（策略）": float(n.std() * np.sqrt(TRADING_DAYS)), "年化波動（不再平衡）": float(base.std() * np.sqrt(TRADING_DAYS))}
+
+
+def cashflow_orders(values, target, amount, prices, fee_rate=0.001425, fee_min=1.0):
+    """
+    現金流式再平衡（老師第 13 週）：每月新投入的錢優先補「比目標少」的部位，不賣任何一檔，所以沒有證交稅、手續費也少。
+    網頁「每月投入」分頁用同一個規則（site/js/profile.js 的 monthlyOrders，tests/test_site_parity.py 逐筆比對）。
+
+    values：6 個部位現在的市值（5 檔 ETF ＋ 定存），target：目標權重（加總 1），amount：這次投入的錢，
+    prices：5 檔 ETF 的收盤價（元）。
+    0. 定存超過目標的部分（例如領到的股利）一起拿來買：from_cash = max(0, values_定存 − target_定存 × (Σvalues + amount))。
+    1. 可用的錢 M = amount + from_cash，投入後總額 T = Σvalues + amount；每個部位的缺口 gap_i = max(0, target_i × T − values_i)
+       （定存的 values 先扣掉 from_cash）。
+    2. 缺口總和 G ≥ amount：照缺口比例分配；G < amount：先補滿缺口，剩下的照目標比例分。
+    3. ETF 換成整數股（零股，1 股為單位）：股數 = 分到的錢能買的最多股數（含手續費 max(最低 1 元, ⌊金額 × 0.1425%⌋)）；
+       買不滿一股的零頭和定存那一份一起放定存。
+    回傳 dict：shares（5 檔要買的股數）、cost（含手續費）、fee、from_cash（從定存拿出來買的錢）、to_cash（放回定存的錢）、
+              after（投入後 6 個部位市值）、
+              weights（投入後權重）、max_drift（投入後離目標最遠的絕對偏離）
+    """
+    v = np.asarray(values, float).copy()
+    tg = np.asarray(target, float)
+    total = v.sum() + amount
+    from_cash = max(0.0, v[5] - tg[5] * total)
+    v[5] -= from_cash
+    amount = amount + from_cash
+    gap = np.maximum(0.0, tg * total - v)
+    G = gap.sum()
+    alloc = amount * gap / G if G >= amount and G > 0 else gap + (amount - G) * tg
+    shares, cost, fee = [], [], []
+    for i, px in enumerate(prices):
+        n = int(np.floor(alloc[i] / (px * (1 + fee_rate)) + 1e-9))
+        while n > 0:
+            f = max(fee_min, float(np.floor(n * px * fee_rate + 1e-9)))
+            if n * px + f <= alloc[i] + 1e-9:
+                break
+            n -= 1
+        f = max(fee_min, float(np.floor(n * px * fee_rate + 1e-9))) if n > 0 else 0.0
+        shares.append(n); fee.append(f); cost.append(n * px + f)
+    to_cash = amount - sum(cost)
+    after = v.copy()
+    after[:5] += np.array(shares) * np.asarray(prices, float)
+    after[5] += to_cash
+    w = after / after.sum()
+    return {"shares": shares, "cost": cost, "fee": fee, "from_cash": float(from_cash), "to_cash": float(to_cash), "after": after.tolist(),
+            "weights": w.tolist(), "max_drift": float(np.abs(w - tg).max())}

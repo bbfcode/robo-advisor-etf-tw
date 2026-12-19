@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "0 10 * * 6"          # 每週六 18:00（台北）：抓證交所最新收盤價，更新網頁的「今天的帳戶」（回測不動）
 
 permissions:
   contents: read
@@ -20,6 +22,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: 抓最新收盤價（抓不到或檢查不過就沿用 repo 裡的 live.json）
+        working-directory: 02_我的程式碼
+        continue-on-error: true
+        run: python 更新價格.py
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

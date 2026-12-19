@@ -35,6 +35,32 @@
     return { s, weights: rp.w.map(x => s * x).concat([1 - s]), er: rp.rf + s * rp.sr0 * rp.sigma, vol: s * rp.sigma };
   }
 
-  const api = { profileInvestor, consistencyLight, rpAllocation };
+
+  // 每月投入（現金流式再平衡）：新錢先補比目標少的部位，不賣任何一檔。和 robo_core/rebalance.py 的 cashflow_orders 同一個規則
+  function monthlyOrders(values0, target, amount0, prices, feeRate = 0.001425, feeMin = 1) {
+    const total = values0.reduce((a, b) => a + b, 0) + amount0;
+    const fromCash = Math.max(0, values0[5] - target[5] * total);   // 定存超過目標的部分（例如股利）一起拿來買
+    const values = values0.slice(); values[5] -= fromCash;
+    const amount = amount0 + fromCash;
+    const gap = target.map((t, i) => Math.max(0, t * total - values[i]));
+    const G = gap.reduce((a, b) => a + b, 0);
+    const alloc = G >= amount && G > 0 ? gap.map(g => amount * g / G) : gap.map((g, i) => g + (amount - G) * target[i]);
+    const feeOf = (n, px) => (n > 0 ? Math.max(feeMin, Math.floor(n * px * feeRate + 1e-9)) : 0);
+    const shares = [], cost = [], fee = [];
+    prices.forEach((px, i) => {
+      let n = Math.floor(alloc[i] / (px * (1 + feeRate)) + 1e-9);
+      while (n > 0 && n * px + feeOf(n, px) > alloc[i] + 1e-9) n--;
+      shares.push(n); fee.push(feeOf(n, px)); cost.push(n * px + feeOf(n, px));
+    });
+    const toCash = amount - cost.reduce((a, b) => a + b, 0);
+    const after = values.slice();
+    prices.forEach((px, i) => { after[i] += shares[i] * px; });
+    after[5] += toCash;
+    const sum = after.reduce((a, b) => a + b, 0);
+    const weights = after.map(x => x / sum);
+    return { shares, cost, fee, from_cash: fromCash, to_cash: toCash, after, weights, max_drift: Math.max(...weights.map((w, i) => Math.abs(w - target[i]))) };
+  }
+
+  const api = { profileInvestor, consistencyLight, rpAllocation, monthlyOrders };
   if (typeof module !== 'undefined') module.exports = api; else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : globalThis);

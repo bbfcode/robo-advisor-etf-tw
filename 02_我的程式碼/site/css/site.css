@@ -271,6 +271,49 @@ dialog .close { position: absolute; top: 14px; right: 16px; width: 36px; height:
 .foot-bar { max-width: 1120px; margin: 0 auto; padding: 0 20px 40px; color: var(--faint); font-size: 14px; }
 .table-scroll { overflow-x: auto; }
 
+
+/* ---------- 最新價格 ---------- */
+.live-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 12px; font-size: 15px; color: var(--muted); }
+.live-strip b { color: var(--ink); font-family: var(--num); }
+.live-strip .pill { background: var(--ink); color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 14px; font-weight: 500; }
+.live-strip .warn { color: #8A5E00; font-weight: 700; }
+
+/* ---------- 每月投入 ---------- */
+.hold-in { display: grid; gap: 8px; margin-top: 14px; }
+.hold-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.hold-row .money-in input { width: 110px; font-size: 18px; }
+#m-table tr.none td { color: var(--faint); }
+.wbars { display: grid; gap: 12px; }
+.wb-row { display: grid; grid-template-columns: 140px minmax(0, 1fr) 120px; gap: 14px; align-items: center; font-size: 15px; }
+.wb-track { position: relative; height: 22px; }
+.wb-track i { position: absolute; left: 0; border-radius: 999px; }
+.wb-track i.before { top: 0; height: 8px; background: #D5DAE4; }
+.wb-track i.after { top: 11px; height: 11px; }
+.wb-track em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.wb-row .v { font-family: var(--num); text-align: right; font-weight: 700; }
+.wb-row .v small { display: block; font-family: var(--txt); font-weight: 400; color: var(--muted); font-size: 14px; }
+.note-line { margin: 16px 0 0; padding: 12px 16px; border-radius: var(--r-md); background: var(--go-bg); color: #0E5A3D; font-size: 15px; }
+.note-line.warn { background: var(--caution-bg); color: #6B4A00; }
+.alert-box { margin-top: 16px; padding: 14px 16px; border-radius: var(--r-md); background: var(--caution-bg); color: #6B4A00; }
+.alert-box .t { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; color: var(--ink); }
+
+/* ---------- 試過的方法 ---------- */
+.ml-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ml-card { background: var(--bg); border-radius: var(--r-md); padding: 16px 18px; display: flex; flex-direction: column; }
+.ml-card h4 { margin: 0; font-size: 17px; }
+.ml-card .what { margin: 2px 0 10px; color: var(--muted); font-size: 15px; }
+.ml-card dl { margin: 0; display: grid; grid-template-columns: 76px 1fr; gap: 8px 12px; font-size: 15px; }
+.ml-card dt { color: var(--muted); }
+.ml-card dd { margin: 0; }
+.fchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.fchips span { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 0 9px; font-size: 14px; }
+.conds { list-style: none; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; gap: 6px; font-size: 15px; }
+.conds li { display: grid; grid-template-columns: 24px 1fr; gap: 6px; }
+.ck { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; margin-top: 2px; }
+.ck.yes { background: var(--go-bg); color: var(--go); }
+.ck.no { background: var(--stop-bg); color: var(--stop); }
+.ml-card .verdict { margin: 12px 0 0; font-weight: 800; font-size: 17px; }
+
 /* ---------- 窄螢幕 ---------- */
 @media (max-width: 900px) {
   .bar-in { flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px 8px; }
@@ -293,6 +336,8 @@ dialog .close { position: absolute; top: 14px; right: 16px; width: 36px; height:
   .ledger li { grid-template-columns: 86px 1fr auto; }
   .facets { grid-template-columns: 1fr; }
   .hide-sm { display: none; }
+  .ml-grid { grid-template-columns: 1fr; }
+  .wb-row { grid-template-columns: 84px minmax(0, 1fr) 84px; gap: 8px; }
 }
 @media (max-width: 520px) {
   .brand span { display: none; }

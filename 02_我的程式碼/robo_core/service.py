@@ -56,7 +56,7 @@ def oos(returns, A, method, cap=config.WEIGHT_CAP, rf=config.RF):
     return pd.DataFrame(rows), chosen[0], chosen[1], dailies
 
 
-# ---- 內建分析模組（作業三之後的加分模組；新增模組照這個樣子註冊就好）----
+# ---- 內建分析模組（作業三之後的研究模組；新增模組照這個樣子註冊就好）----
 def _risk(ctx):
     vol, rc, rw = analytics.risk_budget(ctx.w6[:-1], ctx.md.Sigma)
     return dict(vol=vol, rc=rc, rw=rw)
