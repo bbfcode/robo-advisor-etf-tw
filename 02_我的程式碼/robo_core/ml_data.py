@@ -158,7 +158,7 @@ def yahoo_check(early, yh):
 # ---------------------------------------------------------------- 組合
 def build(raw=RAW, verified=None):
     """回傳 (日報酬_延伸, 市場線索_日, 定存利率_月, 說明 dict)。不連網、結果只由原始檔決定。"""
-    ver = pd.read_csv(config.DATA_FILE if verified is None else verified, index_col=0, parse_dates=True)
+    ver = pd.read_csv(config.VERIFIED_FILE if verified is None else verified, index_col=0, parse_dates=True)
     assert ver.index[0] == SPLICE
     tw = {s: twse_closes(s, raw) for s in TW_EARLY}
     cal_early = tw["0050"].index[(tw["0050"].index <= SPLICE)]

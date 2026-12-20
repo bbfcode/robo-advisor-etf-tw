@@ -91,7 +91,10 @@ def run(out):
 
     # ---------------- 二、波動預測
     tracks = ml_tracks(md.short)
-    ev = vf.evaluate(r, tracks)
+    # ML 風險線是固定在 2026-09-30 的研究（訓練資料只到那天），預測不會往後延；之後只有 EWMA 繼續每天更新。
+    # 所以 ML 和 EWMA 的比較只用 ML 有預測的期間，不拿 ML 最後一個數字往後硬撐。
+    ml_end = max(t.index.max() for t in tracks.values())
+    ev = vf.evaluate(r.loc[:ml_end], tracks)
     sm = vf.summary(ev)
     ann = vf.annual_check(r)
     write(ev, out / "波動預測_延遲與準度.csv")
@@ -101,7 +104,7 @@ def run(out):
     for c in md.short:
         cols[f"{c}_當下實際"] = vf.centered_vol(r[c])
         cols[f"{c}_之後21日實際"] = vf.forward_vol(r[c])
-        cols[f"{c}_ML每月更新"] = vf.monthly_step(tracks[c], r.index)
+        cols[f"{c}_ML每月更新"] = vf.monthly_step(tracks[c], r.index).where(r.index <= ml_end)
         cols[f"{c}_EWMA每日更新"] = vf.ewma_vol(r[c])
     dv = pd.DataFrame(cols).loc["2021-01-01":]
     dv.index.name = "日期"

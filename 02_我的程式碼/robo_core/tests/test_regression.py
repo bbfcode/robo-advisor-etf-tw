@@ -85,15 +85,22 @@ class AnalyticsChecks(unittest.TestCase):
     def test_overlap_numbers_match_bonus_module(self):
         h, _ = analytics.load_holdings()
         ov = analytics.overlap_matrix(h, config.SHORT)
-        self.assertAlmostEqual(ov.loc["0050", "0056"], 0.1825, delta=1e-4)    # 持股重疊檢查：18.25%（顯示為 18.2%）
-        self.assertAlmostEqual(ov.loc["00646", "00757"], 0.3399, delta=1e-4)  # 手算 7.58+7.19+6.13+3.88+2.52+2.30+2.06+1.33+0.59+0.41 = 33.99%
+        # 重疊 = 兩檔共同持股的權重取小者加總；直接從快照 CSV 手算（2026-11 快照時是 18.25% 與 33.99%）
+        raw = pd.read_csv(config.HOLDINGS_FILE, encoding="utf-8-sig", dtype={"ETF": str, "代碼": str})
+        def by_hand(a, b):
+            wa, wb = (raw[raw.ETF == e].set_index("代碼")["權重%"] / 100 for e in (a, b))
+            return sum(min(wa[c], wb[c]) for c in set(wa.index) & set(wb.index))
+        self.assertAlmostEqual(ov.loc["0050", "0056"], by_hand("0050", "0056"), places=10)
+        self.assertAlmostEqual(ov.loc["00646", "00757"], by_hand("00646", "00757"), places=10)
+        self.assertGreater(ov.loc["0050", "0056"], 0.10)                    # 兩檔台股 ETF 確實有明顯重疊
         self.assertEqual(ov.loc["00635U"].drop("00635U").sum(), 0.0)          # 黃金期貨沒有股票
 
     def test_lookthrough_tsmc_for_lin(self):
         h, names = analytics.load_holdings()
         expo = analytics.lookthrough(h, {"0050": 0.40, "0056": 0.20, "00757": 0.40})
         self.assertEqual(names[expo.index[0]], "台積電")
-        self.assertAlmostEqual(expo.iloc[0], 0.40 * 0.5887, places=6)         # 林同學：40% × 58.87% = 23.5%
+        tsmc = h["0050"]["2330"]                                               # 快照裡台積電占 0050 的權重（2026-11 是 58.87%）
+        self.assertAlmostEqual(expo.iloc[0], 0.40 * tsmc + 0.20 * h["0056"].get("2330", 0.0), places=6)
 
 
 if __name__ == "__main__":

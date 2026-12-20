@@ -7,7 +7,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from robo_core import config, market
+from robo_core import config, ledger, market
 
 
 def _prices(n=6):
@@ -75,7 +75,7 @@ class VerifiedPriceFile(unittest.TestCase):
         cls.cleaner = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.cleaner)
         cls.raw = pd.read_csv(config.HW3_DATA_FILE, index_col=0, parse_dates=True)
-        cls.ver = pd.read_csv(config.DATA_FILE, index_col=0, parse_dates=True)
+        cls.ver = pd.read_csv(config.VERIFIED_FILE, index_col=0, parse_dates=True)
 
     def test_hw3_file_issues_are_exactly_the_disclosed_two(self):
         self.assertEqual(market.price_issues(self.raw[list(config.TICKERS)]), config.HW3_KNOWN_PRICE_ISSUES)
@@ -118,3 +118,37 @@ class VerifiedPriceFile(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LatestPriceFile(unittest.TestCase):
+    """全系統用的價格檔 = 已驗證檔（到 2026-09-30，原樣）＋ 證交所原始檔算出的含息報酬（更新價格.py 產生）"""
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("update_prices", config.CODE_DIR / "更新價格.py")
+        cls.upd = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.upd)
+        cls.ver = pd.read_csv(config.VERIFIED_FILE, index_col=0, parse_dates=True)
+        cls.lat = pd.read_csv(config.DATA_FILE, index_col=0, parse_dates=True)
+
+    def test_verified_part_is_untouched(self):
+        pd.testing.assert_frame_equal(self.lat.loc[: self.ver.index[-1]], self.ver[self.lat.columns], check_freq=False)
+
+    def test_extends_past_verified_data(self):
+        self.assertGreater(self.lat.index[-1], self.ver.index[-1])
+        self.assertTrue(self.lat.index.is_monotonic_increasing and not self.lat.index.duplicated().any())
+
+    def test_file_is_reproducible_from_raw_files(self):
+        out, gap = self.upd.build(self.ver, ledger.official_closes(), ledger.dividends())
+        self.assertLess(gap, self.upd.OVERLAP_TOL)
+        pd.testing.assert_frame_equal(out, self.lat, check_freq=False, rtol=1e-12)
+
+    def test_appended_returns_equal_official_closes_with_dividends(self):
+        closes, divs = ledger.official_closes(), ledger.dividends()
+        r = self.lat.pct_change().loc[self.lat.index > self.ver.index[-1]]
+        for d in r.index:
+            prev = closes.index[closes.index < d][-1]
+            for c in r.columns:
+                s = c.replace(".TW", "")
+                expect = (closes.loc[d, s] + divs.get((d, s), 0.0)) / closes.loc[prev, s] - 1
+                self.assertAlmostEqual(r.loc[d, c], expect, places=10, msg=f"{d.date()} {c}")

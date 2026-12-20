@@ -1,13 +1,11 @@
 /* ETF 理財機器人網頁：分頁式 App。所有回測、帳本、燈號都由 export_site.py 從 robo_core 匯出，這裡只查表與畫圖。
  * 瀏覽器裡的公式：配置分頁的股票比例滑桿（profile.js rpAllocation）、每月投入的下單股數（profile.js monthlyOrders），
- * 兩個都由 tests/test_site_parity.py 和 Python 逐筆比對；以及用最新收盤價（live.json，更新價格.py 每週更新）算今天的市值：
- * 股數 × 收盤價 ＋ 定存（年利率複利）＋ 除息入帳，假設回測最後一天之後不再交易。 */
+ * 兩個都由 tests/test_site_parity.py 和 Python 逐筆比對。所有數字都算到同一天：價格資料的最後一天（meta.price_asof）。 */
 (async function () {
   'use strict';
   const $ = s => document.querySelector(s);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const meta = await fetch('data/meta.json').then(r => r.json());
-  const live = await fetch('data/live.json').then(r => (r.ok ? r.json() : null)).catch(() => null);
   const LC = window.LightweightCharts;
   const ASSETS = meta.assets;                                   // 5 檔 ETF ＋ 定存
   const CODES = ASSETS.slice(0, 5).map(a => a.code);
@@ -19,27 +17,14 @@
   const cache = {};
   const loadP = key => (cache[key] ||= fetch(`data/p/${key}.json`).then(r => r.json()));
 
-  // ---------- 最新價格（回測停在 BASE；之後照最後一天的持股，用證交所最新收盤價算）----------
-  const BASE = meta.price_asof;
-  const HAS_LIVE = !!(live && live.base === BASE && live.dates.length);
-  const NOW = HAS_LIVE ? live.asof : BASE;
-  const lastPx = c => (HAS_LIVE ? live.closes[c].at(-1) : meta.prices[c][1]);
+  // ---------- 價格：所有數字都算到價格資料的最後一天 ----------
+  const NOW = meta.price_asof;
+  const lastPx = c => meta.prices[c][1];                       // 證交所當天收盤價
   const md = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
-  const yearsFrom = t => (Date.parse(t) - Date.parse(BASE)) / 864e5 / 365;
-  function divCash(h, upto) {
-    return HAS_LIVE ? live.divs.reduce((s, [t, c, x]) => s + (t <= upto ? h.shares[CODES.indexOf(c)] * x : 0), 0) : 0;
-  }
-  function nowValues(d) {                                        // 6 個部位今天的市值：5 檔 ETF ＋ 定存（含已入帳的股利）
+  function nowValues(d) {                                        // 6 個部位的市值：5 檔 ETF ＋ 定存（含已入帳的股利）
     const h = d.hold;
-    return CODES.map((c, j) => h.shares[j] * lastPx(c)).concat([h.cash * (1 + meta.rf) ** yearsFrom(NOW) + divCash(h, NOW)]);
+    return CODES.map((c, j) => h.shares[j] * lastPx(c)).concat([h.cash]);
   }
-  function liveNav(d) {
-    if (!HAS_LIVE) return [];
-    const h = d.hold;
-    return live.dates.map((t, i) => [t, Math.round(CODES.reduce((s, c, j) => s + h.shares[j] * live.closes[c][i], 0)
-      + h.cash * (1 + meta.rf) ** yearsFrom(t) + divCash(h, t))]);
-  }
-  const since0050 = () => HAS_LIVE ? (lastPx('0050') + live.divs.filter(x => x[1] === '0050').reduce((s, x) => s + x[2], 0)) / live.base_close['0050'] - 1 : 0;
 
   // ---------- 格式 ----------
   const pct = (x, d = 1, sign = false) => (sign && x > 0 ? '+' : '') + (x * 100).toFixed(d).replace('-', '−') + '%';
@@ -214,7 +199,7 @@
   const pts = arr => arr.filter(x => x[1] != null).map(([t, v]) => ({ time: t, value: v }));
 
   // ---------- 總覽 ----------
-  let oChart, oSeries, oLive, oData = [], oBack = 0, oRange = 0;
+  let oChart, oSeries, oData = [], oRange = 0;
   function maxDrawdown(nav) {
     let peak = -Infinity, mdd = 0;
     for (const [, v] of nav) { peak = Math.max(peak, v); mdd = Math.min(mdd, v / peak - 1); }
@@ -237,8 +222,7 @@
     oRange = y;
     document.querySelectorAll('#o-range button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.y) === y)));
     const st = rangeStart();
-    oSeries.setData(oData.slice(st, oBack));
-    oLive.setData(oData.slice(Math.max(st, oBack - 1)));
+    oSeries.setData(oData.slice(st));
     oChart.timeScale().fitContent();
     heroAt(oData.length - 1);
   }
@@ -256,11 +240,9 @@
     const band = d.rebal.band;
     if (Math.abs(top.diff) >= band * 0.7) items.push(['warn', 'scale', `${NAME[top.code]} 比目標${top.diff > 0 ? '多' : '少'} ${Math.abs(top.diff * 100).toFixed(1)} 個百分點`, `接近 ${band * 100} 個百分點的調整門檻，超過就會自動調回目標。`]);
     else items.push(['', 'check', '各檔都在目標附近，不用動', `偏離最多的是 ${NAME[top.code]}（${ppt(top.diff)} 個百分點），門檻是 ±${band * 100}。依 ${ymd(NOW)} 收盤價。`]);
-    if (HAS_LIVE) {
-      const hot = CODES.filter(c => live.ewma[c].at(-1) > meta.volmon.typical[c] * 1.2);
-      if (hot.length >= 3) items.push(['warn', 'alert', `市場現在很晃：${hot.length} 檔 ETF 的波動高於平常`,
-        `${md(BASE)} 以來你的帳戶 ${pct(oData.at(-1).value / d.hold.nav - 1, 1, true)}，全部買 0050 ${pct(since0050(), 1, true)}。照規則不用急著賣；每月的錢會自動買跌比較多、比例不夠的那幾檔。`]);
-    }
+    const hot = CODES.filter(c => meta.volmon.now[c] > meta.volmon.typical[c] * 1.2);
+    if (hot.length >= 3) items.push(['warn', 'alert', `市場現在很晃：${hot.length} 檔 ETF 的波動高於平常`,
+      '照規則不用急著賣；每月的錢會自動買跌比較多、比例不夠的那幾檔。']);
     for (const l of d.lights) if (l.燈號 !== '綠') items.push([l.燈號 === '紅' ? 'stop' : 'warn', 'alert', `${l.項目}：${l.數值}`, l.說明]);
     const a = S.answers || {};
     if (!S.applied && a.emergency === false) items.push(['warn', 'wallet', '先存好緊急預備金', '還沒有 3～6 個月的生活費備用，建議先存，再把多的錢投入。']);
@@ -277,29 +259,18 @@
     const d = S.d;
     $('#o-who').textContent = `${short(S.name)}的帳戶　100 萬從 ${ymd(meta.oos_period[0])} 開始，照機器人的規則操作`;
     const back = pts(d.nav);
-    oData = back.concat(pts(liveNav(d)));
-    oBack = back.length;
+    oData = back;
     if (!oChart) {
       oChart = chartBase($('#o-chart'), { handleScroll: false, handleScale: false, rightPriceScale: { visible: false } });
       oSeries = area(oChart);
-      oLive = area(oChart, { lineColor: INK, lineWidth: 2, lineStyle: 2, topColor: 'rgba(20,26,46,0.10)', bottomColor: 'rgba(20,26,46,0)' });
       oChart.subscribeCrosshairMove(p => {
         if (!p.time) { heroAt(oData.length - 1); return; }
         const i = oData.findIndex(x => x.time === p.time);
         if (i >= 0) heroAt(i);
       });
     }
-    $('#o-keys').innerHTML = `<span><i style="background:${BRAND}"></i>你的帳戶（證交所收盤價、整數股、含手續費與股利）</span>` +
-      (HAS_LIVE ? `<span><i style="background:${INK}"></i>${md(BASE)} 之後：同樣的持股，用最新收盤價</span>` : '');
+    $('#o-keys').innerHTML = `<span><i style="background:${BRAND}"></i>你的帳戶（證交所收盤價、整數股、含手續費與股利），到 ${ymd(NOW)}</span>`;
     setRange(oRange);
-    const lv = $('#o-live');
-    lv.hidden = !HAS_LIVE;
-    if (HAS_LIVE) {
-      const nowV = oData.at(-1).value, ch = nowV / d.hold.nav - 1, b0 = since0050();
-      const dr = drift(d), top = dr.reduce((a, b) => (Math.abs(b.diff) > Math.abs(a.diff) ? b : a)), over = Math.abs(top.diff) > d.rebal.band;
-      lv.innerHTML = `<span class="pill">最新 ${md(NOW)} 收盤</span>${I('o-live', '9/30 之後的表現')}<span>${md(BASE)} 以來 <b>${pct(ch, 1, true)}</b>，同期全部買 0050 <b>${pct(b0, 1, true)}</b></span>` +
-        `<span class="${over ? 'warn' : ''}">${over ? `${NAME[top.code]} 偏離 ${ppt(top.diff)} 個百分點，該調整了` : `偏離最多 ${ppt(top.diff)} 個百分點，不用調整`}</span>`;
-    }
     const yrs = d.vs0050.years, worst = yrs.reduce((a, b) => (b[1] < a[1] ? b : a));
     $('#o-kpis').innerHTML = [
       ['年化報酬', pct(d.reconcile.帳本年化報酬), '每年平均', 'k-ret'],
@@ -374,7 +345,7 @@
     $('#a-five').innerHTML = `<thead><tr><th></th>${CODES.map(c => `<th class="n">${c}</th>`).join('')}</tr></thead><tbody>` +
       CODES.map((c, i) => `<tr><td><span class="tk"><i style="background:${COLOR[c]}"></i><span><b>${c}</b><small>${ROLE[i]}・波動 ${pct(rp.vols[i], 0)}</small></span></span></td>` +
         CODES.map((_, j) => `<td class="n"><span class="cv" style="${i === j ? '' : heat(cr[i][j])}">${i === j ? '—' : cr[i][j].toFixed(2)}</span></td>`).join('') + '</tr>').join('') + '</tbody>';
-    $('#a-five-foot').textContent = `日報酬的相關係數，2018/12–${ymd(BASE)}。黃金和其他 4 檔只有 ${Math.min(...[0, 1, 2, 4].map(j => cr[3][j])).toFixed(2)}～${Math.max(...[0, 1, 2, 4].map(j => cr[3][j])).toFixed(2)}，是最主要的分散；0050 和 0056、00646 和 00757 各約 0.80，有重疊。`;
+    $('#a-five-foot').textContent = `日報酬的相關係數，2018/12–${ymd(NOW)}。黃金和其他 4 檔只有 ${Math.min(...[0, 1, 2, 4].map(j => cr[3][j])).toFixed(2)}～${Math.max(...[0, 1, 2, 4].map(j => cr[3][j])).toFixed(2)}，是最主要的分散；0050 和 0056、00646 和 00757 各約 0.80，有重疊。`;
   };
   async function renderCombos() {
     const adv = meta.advisor, ds = await Promise.all(adv.map(a => loadP(a.key)));
@@ -439,7 +410,7 @@
       <span class="money-in"><input data-j="${j}" inputmode="numeric" autocomplete="off" value="${money(m.mine[j] || 0)}" aria-label="${c} 股數"><span>股</span></span></label>`).join('') +
       `<label class="hold-row"><span class="tk"><i style="background:${COLOR['定存']}"></i><span><b>定存／現金</b></span></span>
       <span class="money-in"><input data-j="5" inputmode="numeric" autocomplete="off" value="${money(m.mine[5] || 0)}" aria-label="定存或現金金額"><span>元</span></span></label>`;
-    $('#m-src-note').textContent = m.src === 'demo' ? `${short(S.name)}的帳本在 ${ymd(BASE)} 的持股，用 ${ymd(NOW)} 收盤價算，市值約 ${money(nowValues(S.d).reduce((a, b) => a + b, 0))} 元。`
+    $('#m-src-note').textContent = m.src === 'demo' ? `${short(S.name)}的帳本在 ${ymd(NOW)} 的持股，市值約 ${money(nowValues(S.d).reduce((a, b) => a + b, 0))} 元。`
       : m.src === 'zero' ? '從零開始：這個月的錢直接照目標比例買。' : '輸入你在券商帳戶看到的股數；資料只存在這台裝置的瀏覽器。';
   }
   R.monthly = () => { $('#m-amount').value = money(S.monthly.amount); renderHoldInputs(); renderMonthly(); };
@@ -477,7 +448,7 @@
   };
   const METHOD = { RP: '風險平價（現在用的）', E: '只看風險（最小變異）', D: '先估報酬再最佳化（原本的方法）', S: '用過去平均報酬最佳化' };
   function renderMethods(d) {
-    $('#p-meth-sub').textContent = `同一位客戶、同一段期間（${ymd(meta.oos_period[0])}–${ymd(BASE)}），每年只用當時以前的資料。越依賴「猜報酬」的方法（後兩列）表現越差。`;
+    $('#p-meth-sub').textContent = `同一位客戶、同一段期間（${ymd(meta.oos_period[0])}–${ymd(NOW)}），每年只用當時以前的資料。越依賴「猜報酬」的方法（後兩列）表現越差。`;
     $('#p-meth').innerHTML = `<thead><tr><th>方法</th><th class="n">年化報酬</th><th class="n">年化波動</th><th class="n">最大跌幅</th><th class="n">Sharpe</th></tr></thead><tbody>` +
       ['RP', 'E', 'D', 'S'].filter(k => d.oos[k]).map(k => `<tr class="${k === M ? 'you' : ''}"><td>${METHOD[k]}</td><td class="n">${pct(d.oos[k].年化報酬)}</td><td class="n">${pct(d.oos[k].年化波動)}</td><td class="n">${pct(d.oos[k].最大回撤)}</td><td class="n">${d.oos[k].Sharpe.toFixed(2)}</td></tr>`).join('') + '</tbody>';
     const mc = (meta.method_check || []).filter(x => x[0] === '2010–2020'), g = n => mc.find(x => x[1].includes(n));
@@ -556,7 +527,7 @@
     ].map(([k, v, s, h]) => `<div class="kpi"><span>${k} ${I(h, k)}</span><b>${v}</b><small>${s}</small></div>`).join('');
     ledgerFilter = 'all'; ledgerN = 12; renderLedger();
     const lim = 0.1, dr = drift(d);
-    $('#b-drift-sub').textContent = `依 ${ymd(NOW)} 收盤價${HAS_LIVE ? `（${md(BASE)} 之後沒有再交易）` : ''}。任何一檔和目標差超過 ${rb.band * 100} 個百分點，就全部調回目標；右邊的「相對」只當參考。`;
+    $('#b-drift-sub').textContent = `依 ${ymd(NOW)} 收盤價。任何一檔和目標差超過 ${rb.band * 100} 個百分點，就全部調回目標；右邊的「相對」只當參考。`;
     $('#b-drift').innerHTML = dr.map(x => {
       const pos = v => (Math.max(-lim, Math.min(lim, v)) + lim) / (2 * lim) * 100;
       return `<div class="drift-row"><span class="tk"><i style="background:${COLOR[x.code]}"></i>${NAME[x.code]}</span>
@@ -626,7 +597,7 @@
     const lo = Math.min(...vy.map(x => x[1])), hi = Math.max(...vy.map(x => x[1]));
     $('#r-vol-sub').textContent = `目標：一年上下約 ${pct(tgt)}（依你的風險程度設定）。過去每年實際介於 ${pct(lo)} 到 ${pct(hi)}。`;
     $('#r-volyears').innerHTML = volYearsSvg(vy, tgt);
-    const vm = meta.volmon, nowVol = c => (HAS_LIVE ? live.ewma[c].at(-1) : vm.now[c]);
+    const vm = meta.volmon, nowVol = c => vm.now[c];
     $('#r-tiles-sub').textContent = `每天更新的波動估計（EWMA），和這檔 ETF 平常的水準比。最新 ${ymd(NOW)}。`;
     $('#r-tiles').innerHTML = CODES.map(c => {
       const r = nowVol(c) / vm.typical[c], [cls, lab] = r < 0.85 ? ['calm', '平靜'] : r > 1.2 ? ['high', '偏高'] : ['norm', '正常'];
@@ -642,7 +613,7 @@
   };
   function drawVol() {
     const vm = meta.volmon, sr = vm.series[rCode];
-    rS.ewma.setData(pts(vm.dates.map((t, i) => [t, sr.ewma[i]]).concat(HAS_LIVE ? live.dates.map((t, i) => [t, live.ewma[rCode][i]]) : [])));
+    rS.ewma.setData(pts(vm.dates.map((t, i) => [t, sr.ewma[i]])));
     rS.real.setData(pts(vm.dates.map((t, i) => [t, sr.real[i]])));
     rChart.timeScale().fitContent();
   }
@@ -726,8 +697,7 @@
     const d = S.d;
     $('#d-audit').innerHTML = [
       ['配置方法', `風險平價；上線時預期 Sharpe ${meta.rp.sr0.toFixed(2)}（只用 ${meta.rp.launch_year} 年以前的資料估）`],
-      ['價格資料', `證交所官方收盤價與除權息；回測到 ${ymd(BASE)}`],
-      ['最新價格', HAS_LIVE ? `${ymd(NOW)}（每週六自動從證交所更新，只用來算今天的市值與偏離，不改回測）` : '同回測'],
+      ['價格資料', `到 ${ymd(NOW)}。2018/12–2026/09：Yahoo Finance 調整後收盤價，逐日和證交所核對過；之後：證交所收盤價與除權息`],
       ['ETF 持股', ymd(meta.holdings_asof.at(-1))],
       ['回測期間', `${ymd(meta.oos_period[0])} – ${ymd(meta.oos_period[1])}，每年只用當時以前的資料`],
       ['帳本 vs 回測', `每日報酬相關 ${d.reconcile.日報酬相關係數.toFixed(4)}，年化差 ${ppt(d.reconcile.年化差距, 2)} 個百分點`],
@@ -755,8 +725,8 @@
 
   // ---------- 說明視窗（help.js）----------
   function helpCtx() {
-    return { d: S.d, meta, prof: S.prof, applied: S.applied, live, NAME, CODES, pct, ppt, money, ymd, md, BASE, NOW, HAS_LIVE,
-      stockOf, curTarget, short, who: short(S.name), since0050 };
+    return { d: S.d, meta, prof: S.prof, applied: S.applied, NAME, CODES, pct, ppt, money, ymd, md, NOW,
+      stockOf, curTarget, short, who: short(S.name) };
   }
   function openHelp(key) {
     const H = window.buildHelp(helpCtx()), f = H[key];
@@ -781,7 +751,7 @@
   // ---------- 其他 ----------
   $('#how-open').addEventListener('click', () => $('#how').showModal());
   $('#how').addEventListener('click', e => { if (e.target === $('#how')) $('#how').close(); });
-  $('#footer').textContent = `課程作品示範，不構成投資建議。回測資料到 ${ymd(BASE)}${HAS_LIVE ? `；最新收盤 ${ymd(NOW)}（每週自動更新）` : ''}。過去的績效不代表未來。`;
+  $('#footer').textContent = `課程作品示範，不構成投資建議。所有數字算到 ${ymd(NOW)} 收盤。過去的績效不代表未來。`;
   let rz;
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!$('#v-rebal').hidden) drawStack(); }, 150); });
 

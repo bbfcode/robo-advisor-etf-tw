@@ -85,8 +85,8 @@ def main():
     out = clean(raw)
     issues = market.price_issues(out[list(config.TICKERS)])
     assert issues == {}, f"清理後仍有問題：{issues}"
-    out.to_csv(config.DATA_FILE, lineterminator="\n")
-    print(f"已輸出 {config.DATA_FILE.name}：{len(raw)} → {len(out)} 個交易日（刪 {len(DROP)}、補 {len(INSERT)}），"
+    out.to_csv(config.VERIFIED_FILE, lineterminator="\n")
+    print(f"已輸出 {config.VERIFIED_FILE.name}：{len(raw)} → {len(out)} 個交易日（刪 {len(DROP)}、補 {len(INSERT)}），"
           f"修正 {len(FIX)} 筆日報酬；資料檢查通過")
 
 

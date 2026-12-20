@@ -9,9 +9,12 @@ PROJECT_DIR = CODE_DIR.parent                                     # projects/理
 HW3_OUT = PROJECT_DIR / "03_我的產出結果/作業三_輸出"
 BONUS_OUT = PROJECT_DIR / "03_我的產出結果/研究模組_輸出"
 FINAL_OUT = PROJECT_DIR / "03_我的產出結果/期末作品_輸出"           # run_backtest.py 的預設輸出（一鍵重現）
-# 價格資料（2018-12-06 到 2026-09-30，yfinance 調整後收盤價）
-# 期末作品用「已驗證」版：逐日和證交所官方收盤比對過，修正兩處錯誤（見 研究模組/資料/清理價格資料.py）。
-DATA_FILE = CODE_DIR / "研究模組/資料/adj_close_verified.csv"
+# 價格資料：全系統用 DATA_FILE（2018-12-06 到最新收盤，由 更新價格.py 產生）。
+#   前段 = VERIFIED_FILE（到 2026-09-30，作業二的 yfinance 調整後收盤價，逐日和證交所官方收盤比對過、修正過，
+#          見 研究模組/資料/清理價格資料.py；原樣保留不動）；
+#   後段 = 證交所原始檔算出的含息日報酬，接在 VERIFIED_FILE 最後一天後面。
+VERIFIED_FILE = CODE_DIR / "研究模組/資料/adj_close_verified.csv"
+DATA_FILE = CODE_DIR / "研究模組/資料/adj_close_latest.csv"
 KNOWN_PRICE_ISSUES = {}                                           # 已驗證版沒有已知問題；出現任何問題，測試就紅
 # 作業二、三繳交時用的原始版：原樣保留，只給「重現作業三繳交結果」的迴歸測試用（同樣的輸入才能證明同樣的輸出）
 HW3_DATA_FILE = HW3_OUT / "adj_close_clean.csv"

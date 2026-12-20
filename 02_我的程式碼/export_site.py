@@ -2,7 +2,7 @@
 把 robo_core 的結果匯出成獨立網頁（site/）用的 JSON。網頁只查表與畫圖；瀏覽器裡的公式只有兩個，都有測試和 Python 比對：
 「配置」分頁的股票比例滑桿（風險平價，profile.js 的 rpAllocation ＝ 這裡匯出的 75 組配置），
 「每月投入」分頁的下單股數（現金流式再平衡，profile.js 的 monthlyOrders ＝ rebalance.cashflow_orders）。
-最新價格另外由 更新價格.py 寫進 site/data/live.json（回測與帳本不動）。
+所有數字都算到價格資料的最後一天（config.DATA_FILE，更新價格.py 產生）。
 
     /usr/bin/python3 export_site.py
 
@@ -18,7 +18,7 @@ service.build_from_profile、rebalance.simulate、ledger.run、tco.summarize 算
     meta.json 的 advisor         四位示範客戶的顧問總表與再平衡門檻比較（3／5／8／10 個百分點）
     meta.json 的 vs0050          全部買 0050 的同期間績效、台積電占 0050 的權重
     meta.json 的 ml、method_check  機器學習兩條線的特徵、選擇結果與判定；2010–2020 方法驗證（績效分頁「試過的方法」）
-    p/*.json 的 hold              帳本最後一天的股數與定存（搭配 live.json 算今天的市值與偏離）
+    p/*.json 的 hold              帳本最後一天的股數與定存（網頁用它算現在的市值與偏離）
     p/*.json 的 vs0050、rebal     同樣波動的 0050＋定存、逐年報酬；每週實際權重與再平衡事件；vol_years 每年實際波動
 
 問卷計分在瀏覽器做（site/js/scoring.js 是作業一的同一份檔案），tests/test_site_parity.py 用 Node 比對瀏覽器與 Python。
@@ -36,7 +36,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from robo_core import analytics, benchmark, config, ledger, market, optimize, profiling, rebalance, service, tco  # noqa: E402
 
 SITE = Path(__file__).resolve().parent / "site"
-TODAY = "2026-10-01"                                  # 和 run_backtest 相同：資料截止日的隔天，結果不隨執行日期改變
+# 資料新鮮度燈號的「今天」＝價格資料最後一天的隔天：結果只由資料決定，不隨執行日期改變
+TODAY = str((pd.read_csv(config.DATA_FILE, usecols=[0], parse_dates=[0]).iloc[-1, 0] + pd.Timedelta(days=1)).date())
 NAMES = {"0050": "台灣 50", "0056": "高股息", "00646": "美國 S&P 500", "00635U": "黃金期貨", "00757": "美國科技 FANG+", "定存": "定存"}
 COLORS = config.ASSET_COLORS
 POLICY, BAND, COST, NAV0 = "band", 0.05, 0.001, 1_000_000.0

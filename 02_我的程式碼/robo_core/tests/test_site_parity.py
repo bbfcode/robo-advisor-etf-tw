@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from robo_core import config, ledger, profiling, rebalance
+from robo_core import config, ledger, market, profiling, rebalance
 
 SITE = Path(__file__).resolve().parents[2] / "site"
 NODE = shutil.which("node")
@@ -111,34 +111,25 @@ class MonthlyOrders(unittest.TestCase):
             self.assertLessEqual(o["max_drift"], before + 0.01)                     # 新錢不會讓偏離變大（整數股的零頭除外）
 
 
-class SiteLive(unittest.TestCase):
-    """最新價格（更新價格.py 寫的 live.json）：接在已驗證資料的最後一天後面，日期遞增、價格為正、EWMA 接得上"""
-    def setUp(self):
-        f = SITE / "data" / "live.json"
-        if not f.exists():
-            self.skipTest("沒有 live.json，網頁只顯示回測期間")
-        self.live = json.loads(f.read_text(encoding="utf-8"))
-        self.meta = json.loads((SITE / "data" / "meta.json").read_text(encoding="utf-8"))
-
-    def test_starts_after_verified_data(self):
-        L = self.live
-        self.assertEqual(L["base"], self.meta["price_asof"])
-        self.assertTrue(all(a < b for a, b in zip([L["base"]] + L["dates"], L["dates"])))
+class SiteOneDate(unittest.TestCase):
+    """網頁所有數字都算到同一天：價格資料的最後一天（不再有另外接上的「最新價格」層）"""
+    def test_everything_ends_on_the_last_price_day(self):
+        meta = json.loads((SITE / "data" / "meta.json").read_text(encoding="utf-8"))
+        last = str(market.load_market().returns.index[-1].date())
+        self.assertEqual(meta["price_asof"], last)
+        self.assertEqual(meta["oos_period"][1], last)
+        self.assertEqual(meta["volmon"]["dates"][-1], last)
         for c in config.SHORT:
-            self.assertEqual(len(L["closes"][c]), len(L["dates"]))
-            self.assertEqual(len(L["ewma"][c]), len(L["dates"]))
-            self.assertTrue(all(x > 0 for x in L["closes"][c]))
-            self.assertAlmostEqual(L["base_close"][c], self.meta["prices"][c][1], places=2)
+            self.assertEqual(meta["prices"][c][0], last)
+        for key in ("1-6", "2-18", "3-30"):
+            d = json.loads((SITE / "data" / "p" / f"{key}.json").read_text(encoding="utf-8"))
+            self.assertEqual(d["nav"][-1][0], last)
+            self.assertEqual(d["hold"]["date"], last)
 
-    def test_ewma_continues_from_volmon(self):
-        """第一天的 EWMA ＝ BASE 那天的 EWMA 再往前一步（λ = 0.94），不是重新起算"""
-        L = self.live
-        for c in config.SHORT:
-            prev = self.meta["volmon"]["series"][c]["ewma"][-1]
-            div = sum(x[2] for x in L["divs"] if x[0] == L["dates"][0] and x[1] == c)
-            r0 = (L["closes"][c][0] + div) / L["base_close"][c] - 1
-            want = (0.94 * prev ** 2 / 252 + 0.06 * r0 ** 2) ** 0.5 * 252 ** 0.5
-            self.assertAlmostEqual(L["ewma"][c][0], want, delta=0.002)
+    def test_no_separate_live_layer(self):
+        """網頁不再讀「最新價格」層（舊的 live.json）"""
+        for f in ("app.js", "help.js"):
+            self.assertNotIn("live", (SITE / "js" / f).read_text(encoding="utf-8").replace("delivery", ""))
 
 
 class SiteExtras(unittest.TestCase):
@@ -170,11 +161,11 @@ const pct = (x, d = 1, sign = false) => (sign && x > 0 ? '+' : '') + (x * 100).t
 const out = {};
 for (const a of meta.advisor) {
   const d = JSON.parse(fs.readFileSync(path.join(site, 'data', 'p', a.key + '.json'), 'utf8'));
-  const ctx = { d, meta, prof: { type: a.type, final: Number(a.key[0]), tol_total: Number(a.key.slice(2)) }, applied: null, live: null,
+  const ctx = { d, meta, prof: { type: a.type, final: Number(a.key[0]), tol_total: Number(a.key.slice(2)) }, applied: null,
     NAME: Object.fromEntries(meta.assets.map(x => [x.code, x.name])), CODES: meta.assets.slice(0, 5).map(x => x.code),
     pct, ppt: (x, d = 1) => (x * 100).toFixed(d), money: x => String(Math.round(x)), ymd: s => s, md: s => s,
-    BASE: meta.price_asof, NOW: meta.price_asof, HAS_LIVE: false, stockOf: d => 1 - d.weights[5],
-    curTarget: d => d.targets[Object.keys(d.targets).sort().at(-1)], short: n => n, who: a.name, since0050: () => 0 };
+    NOW: meta.price_asof, stockOf: d => 1 - d.weights[5],
+    curTarget: d => d.targets[Object.keys(d.targets).sort().at(-1)], short: n => n, who: a.name };
   const H = globalThis.buildHelp(ctx);
   const need = keys.concat(['l-問卷一致性'], d.lights.map(l => 'l-' + l.項目));
   out[a.key] = { missing: need.filter(k => !H[k]), bad: [] };

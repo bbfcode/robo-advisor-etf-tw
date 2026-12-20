@@ -39,7 +39,8 @@ from robo_core import audit, config, ledger, market, optimize, profiling, rebala
 
 FLOAT = "%.10g"          # 10 位有效數字：足以重現，又不會因最後一位浮點雜訊讓不同電腦的檔案不同
 NET_BENEFIT_CASES = [("band", "target"), ("band", "edge"), ("band", "half"), ("quarterly", "target"), ("daily", "target")]
-TODAY = "2026-10-01"     # 資料新鮮度燈號的「今天」固定成資料截止日的隔天，結果才不會隨執行日期改變
+# 資料新鮮度燈號的「今天」＝價格資料最後一天的隔天：結果只由資料決定，不隨執行日期改變
+TODAY = str((pd.read_csv(config.DATA_FILE, usecols=[0], parse_dates=[0]).iloc[-1, 0] + pd.Timedelta(days=1)).date())
 
 
 def parse_args(argv=None):

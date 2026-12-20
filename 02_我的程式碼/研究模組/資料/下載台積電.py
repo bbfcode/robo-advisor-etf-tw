@@ -1,5 +1,5 @@
 """
-下載台積電（2330）證交所官方每日收盤價，2018-12～2026-09（和已驗證 ETF 價格檔同一段期間）。
+下載台積電（2330）證交所官方每日收盤價，2018-12 到這個月（和 ETF 價格檔同一段期間；這個月與上個月每次重抓，才拿得到最新幾天）。
 
 用途：驗證「0050 的波動在 2023 年後變大，是因為台積電權重變高」（說明書第 6 章、網頁「跟 0050 比」）。
 只下載、不改任何既有資料：存到「台積電原始/」，不放進「證交所原始/」（那個資料夾的指紋寫在 manifest，
@@ -18,8 +18,8 @@ RAW = Path(__file__).resolve().parent / "台積電原始"
 STOCK = "2330"
 
 
-def fetch(url, path):
-    if path.exists():
+def fetch(url, path, force=False):
+    if path.exists() and not force:
         return
     for k in range(6):
         try:
@@ -36,10 +36,11 @@ def fetch(url, path):
 
 
 def main():
-    for p in pd.period_range("2018-12", "2026-09", freq="M"):
+    now = pd.Timestamp.today().to_period("M")
+    for p in pd.period_range("2018-12", now, freq="M"):
         ym = p.strftime("%Y%m")
         fetch(f"https://www.twse.com.tw/exchangeReport/STOCK_DAY?response=json&date={ym}01&stockNo={STOCK}",
-              RAW / f"{STOCK}_{ym}.json")
+              RAW / f"{STOCK}_{ym}.json", force=p >= now - 1)
     print("完成", STOCK, flush=True)
 
 

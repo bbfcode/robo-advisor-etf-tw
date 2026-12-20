@@ -257,7 +257,7 @@ class ExtendedData(unittest.TestCase):
 
     def test_verified_segment_untouched(self):
         rets, _, _ = ml_data.load()
-        ver = pd.read_csv(config.DATA_FILE, index_col=0, parse_dates=True).pct_change().iloc[1:]
+        ver = pd.read_csv(config.VERIFIED_FILE, index_col=0, parse_dates=True).pct_change().iloc[1:]
         np.testing.assert_allclose(rets.loc[ver.index].values, ver.values, rtol=0, atol=1e-15)
 
 

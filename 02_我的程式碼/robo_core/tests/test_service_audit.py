@@ -65,14 +65,16 @@ class Service(unittest.TestCase):
 
     def test_lin_tsmc_light(self):
         l = {x["項目"]: x for x in self.recs["林同學"]["lights"]}
-        self.assertEqual(l["單一股票集中度"]["燈號"], "黃")                    # 風險平價：台積電 10.6%（> 10% 黃）
+        self.assertEqual(l["單一股票集中度"]["燈號"], "黃")                    # 風險平價：台積電約 10.6%（> 10% 黃）
         self.assertIn("台積電", l["單一股票集中度"]["數值"])
         d = service.build(INV["林同學（22 歲，大學生）"], "D", md=self.md, today=TODAY, with_oos=False)
-        self.assertEqual({x["項目"]: x["燈號"] for x in d["lights"]}["單一股票集中度"], "紅")   # 原本的方案 D：23.5% > 20%
+        pct = lambda rec: float({x["項目"]: x for x in rec["lights"]}["單一股票集中度"]["數值"].split()[-1].rstrip("%"))
+        self.assertGreater(pct(d), pct(self.recs["林同學"]) + 5)            # 原本的方案 D 台積電明顯更集中（資料到 9/30 時 23.5%）
 
     def test_data_freshness_uses_today(self):
         di = self.recs["王阿姨"]["data_info"]
-        self.assertEqual(di["age_days"], (TODAY - dt.date(2026, 9, 30)).days)
+        oldest = min(self.md.returns.index[-1].date(), analytics.holdings_dates()[0])   # 價格與持股快照中較舊的那個
+        self.assertEqual(di["age_days"], (TODAY - oldest).days)
         far = service.build(INV["王阿姨（58 歲，準備退休）"], md=self.md, today=dt.date(2027, 6, 1), with_oos=False)
         self.assertEqual({x["項目"]: x["燈號"] for x in far["lights"]}["資料新鮮度"], "紅")
 
