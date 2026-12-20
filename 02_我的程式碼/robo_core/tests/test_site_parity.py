@@ -161,5 +161,48 @@ class SiteExtras(unittest.TestCase):
             self.assertEqual(meta["ml"][line]["adopted"], all(meta["ml"][line]["cond"]))
 
 
+HELP_JS = r"""
+const fs = require('fs'), path = require('path');
+const site = process.argv[1], keys = JSON.parse(process.argv[2]);
+require(path.join(site, 'js', 'help.js'));
+const meta = JSON.parse(fs.readFileSync(path.join(site, 'data', 'meta.json'), 'utf8'));
+const pct = (x, d = 1, sign = false) => (sign && x > 0 ? '+' : '') + (x * 100).toFixed(d) + '%';
+const out = {};
+for (const a of meta.advisor) {
+  const d = JSON.parse(fs.readFileSync(path.join(site, 'data', 'p', a.key + '.json'), 'utf8'));
+  const ctx = { d, meta, prof: { type: a.type, final: Number(a.key[0]), tol_total: Number(a.key.slice(2)) }, applied: null, live: null,
+    NAME: Object.fromEntries(meta.assets.map(x => [x.code, x.name])), CODES: meta.assets.slice(0, 5).map(x => x.code),
+    pct, ppt: (x, d = 1) => (x * 100).toFixed(d), money: x => String(Math.round(x)), ymd: s => s, md: s => s,
+    BASE: meta.price_asof, NOW: meta.price_asof, HAS_LIVE: false, stockOf: d => 1 - d.weights[5],
+    curTarget: d => d.targets[Object.keys(d.targets).sort().at(-1)], short: n => n, who: a.name, since0050: () => 0 };
+  const H = globalThis.buildHelp(ctx);
+  const need = keys.concat(['l-問卷一致性'], d.lights.map(l => 'l-' + l.項目));
+  out[a.key] = { missing: need.filter(k => !H[k]), bad: [] };
+  for (const [k, f] of Object.entries(H)) {
+    try { const h = f(); if (!h.t || !h.one || !(h.how || h.why)) out[a.key].bad.push(k); if (/undefined|NaN/.test(JSON.stringify(h))) out[a.key].bad.push(k + '（undefined/NaN）'); }
+    catch (e) { out[a.key].bad.push(k + '：' + e.message); }
+  }
+}
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipIf(NODE is None, "沒有 Node，略過說明視窗檢查")
+class SiteHelp(unittest.TestCase):
+    def test_every_info_button_has_an_explanation(self):
+        """網頁上每個「?」都有說明，而且四位示範客戶點開都算得出來（沒有 undefined、NaN 或錯誤）"""
+        import re
+        html = (SITE / "index.html").read_text(encoding="utf-8")
+        js = (SITE / "js" / "app.js").read_text(encoding="utf-8")
+        keys = sorted(k for k in set(re.findall(r'data-h="([^"$]+)"', html)) | set(re.findall(r"I\('([^']+)'", js))
+                      if not k.endswith("-"))   # 'l-' + 燈號名稱 由下面的 d.lights 補上
+        self.assertGreater(len(keys), 30)
+        out = json.loads(subprocess.run([NODE, "-e", HELP_JS, str(SITE), json.dumps(keys)],
+                                        capture_output=True, text=True, check=True).stdout)
+        for key, r in out.items():
+            self.assertEqual(r["missing"], [], key)
+            self.assertEqual(r["bad"], [], key)
+
+
 if __name__ == "__main__":
     unittest.main()

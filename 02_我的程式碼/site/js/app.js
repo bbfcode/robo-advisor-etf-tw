@@ -57,6 +57,7 @@
     check: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
   };
   const ic = k => `<span class="ic"><svg viewBox="0 0 24 24">${icon[k]}</svg></span>`;
+  const I = (k, lab = '這是什麼') => `<button class="info" type="button" data-h="${esc(k)}" aria-label="說明：${esc(lab)}">?</button>`;   // 點開說明（help.js）
 
   // ---------- 狀態 ----------
   const S = { answers: null, name: null, prof: null, d: null, applied: null, amount: 1_000_000, ver: 0,
@@ -83,7 +84,7 @@
   }
 
   // ---------- 路由 ----------
-  const TABS = ['overview', 'alloc', 'monthly', 'perf', 'rebal', 'risk', 'cost', 'advisor'];
+  const TABS = ['overview', 'alloc', 'monthly', 'perf', 'rebal', 'risk', 'cost', 'method', 'advisor'];
   const VIEWS = ['start', 'quiz', 'result', ...TABS];
   const rendered = {};
   const R = {};                                                  // 各分頁的 render
@@ -114,7 +115,7 @@
       return `<button class="persona" type="button" data-i="${i}">
         <span class="av" style="background:${AV[i]}">${esc(n[0])}</span>
         <span><b>${esc(short(n))}｜${p.type}</b><small>${esc(sub)}</small></span>
-        <span class="pct">${pct(stockOf(ds[i]), 0)}<small>股票</small></span></button>`;
+        <span class="pct">${pct(1 - curTarget(ds[i])[5], 0)}<small>股票</small></span></button>`;
     }).join('');
   };
   $('#personas').addEventListener('click', async e => {
@@ -296,19 +297,21 @@
     if (HAS_LIVE) {
       const nowV = oData.at(-1).value, ch = nowV / d.hold.nav - 1, b0 = since0050();
       const dr = drift(d), top = dr.reduce((a, b) => (Math.abs(b.diff) > Math.abs(a.diff) ? b : a)), over = Math.abs(top.diff) > d.rebal.band;
-      lv.innerHTML = `<span class="pill">最新 ${md(NOW)} 收盤</span><span>${md(BASE)} 以來 <b>${pct(ch, 1, true)}</b>，同期全部買 0050 <b>${pct(b0, 1, true)}</b></span>` +
+      lv.innerHTML = `<span class="pill">最新 ${md(NOW)} 收盤</span>${I('o-live', '9/30 之後的表現')}<span>${md(BASE)} 以來 <b>${pct(ch, 1, true)}</b>，同期全部買 0050 <b>${pct(b0, 1, true)}</b></span>` +
         `<span class="${over ? 'warn' : ''}">${over ? `${NAME[top.code]} 偏離 ${ppt(top.diff)} 個百分點，該調整了` : `偏離最多 ${ppt(top.diff)} 個百分點，不用調整`}</span>`;
     }
     const yrs = d.vs0050.years, worst = yrs.reduce((a, b) => (b[1] < a[1] ? b : a));
     $('#o-kpis').innerHTML = [
-      ['年化報酬', pct(d.reconcile.帳本年化報酬), '每年平均'],
-      ['最大跌幅', pct(maxDrawdown(d.nav)), '從高點跌到低點'],
-      ['最差的一年', pct(worst[1]), `${worst[0]} 年`],
-      ['股票比例', pct(stockOf(d), 0), `其餘 ${pct(d.weights[5], 0)} 放定存`],
-    ].map(([k, v, s]) => `<div class="kpi"><span>${k}</span><b>${v}</b><small>${s}</small></div>`).join('');
+      ['年化報酬', pct(d.reconcile.帳本年化報酬), '每年平均', 'k-ret'],
+      ['最大跌幅', pct(maxDrawdown(d.nav)), '從高點跌到低點', 'k-mdd'],
+      ['最差的一年', pct(worst[1]), `${worst[0]} 年`, 'k-worst'],
+      ['股票比例', pct(1 - curTarget(d)[5], 0), `其餘 ${pct(curTarget(d)[5], 0)} 放定存（今年目標）`, 'k-stock'],
+    ].map(([k, v, s, h]) => `<div class="kpi"><span>${k} ${I(h, k)}</span><b>${v}</b><small>${s}</small></div>`).join('');
     $('#o-advice').innerHTML = adviceItems().map(([cls, ik, t, s]) => `<li class="${cls}">${ic(ik)}<div><b>${esc(t)}</b><p>${esc(s)}</p></div></li>`).join('');
-    $('#o-alloc').innerHTML = ALL.map((c, i) => `<div class="ma-row"><span class="tk"><i style="background:${COLOR[c]}"></i>${NAME[c]}</span>
-      <span class="track"><i style="width:${d.weights[i] * 100}%;background:${COLOR[c]}"></i></span><b>${pct(d.weights[i], 0)}</b></div>`).join('');
+    const dr0 = drift(d), topW = Math.max(...dr0.map(x => Math.max(x.cur, x.tgt))) * 1.05;
+    $('#o-alloc-sub').textContent = `依 ${ymd(NOW)} 收盤價的實際比例；直線是今年的目標。`;
+    $('#o-alloc').innerHTML = dr0.map(x => `<div class="ma-row"><span class="tk"><i style="background:${COLOR[x.code]}"></i>${NAME[x.code]}</span>
+      <span class="track"><i style="width:${x.cur / topW * 100}%;background:${COLOR[x.code]}"></i><em style="left:${x.tgt / topW * 100}%"></em></span><b>${pct(x.cur, 0)}<small>目標 ${pct(x.tgt, 0)}</small></b></div>`).join('');
   };
 
   // ---------- 配置 ----------
@@ -365,7 +368,23 @@
         <span class="why-bar"><i style="width:${rp.vols[i] / maxV * 70}%;background:${GRAY}"></i><span>${pct(rp.vols[i], 0)}</span></span>
         <span class="why-bar"><i style="width:${rp.w[i] / maxW * 70}%;background:${COLOR[c]}"></i><span>${pct(rp.w[i], 0)}</span></span></div>`).join('');
     renderAlloc();
+    renderCombos();
+    const cr = meta.rp.corr, ROLE = ['台股大盤', '台股高股息', '美股大盤', '黃金', '美股科技'];
+    const heat = v => `background:rgba(91,63,217,${(Math.max(0, v) * 0.55).toFixed(2)});color:${v > 0.6 ? '#fff' : INK}`;
+    $('#a-five').innerHTML = `<thead><tr><th></th>${CODES.map(c => `<th class="n">${c}</th>`).join('')}</tr></thead><tbody>` +
+      CODES.map((c, i) => `<tr><td><span class="tk"><i style="background:${COLOR[c]}"></i><span><b>${c}</b><small>${ROLE[i]}・波動 ${pct(rp.vols[i], 0)}</small></span></span></td>` +
+        CODES.map((_, j) => `<td class="n"><span class="cv" style="${i === j ? '' : heat(cr[i][j])}">${i === j ? '—' : cr[i][j].toFixed(2)}</span></td>`).join('') + '</tr>').join('') + '</tbody>';
+    $('#a-five-foot').textContent = `日報酬的相關係數，2018/12–${ymd(BASE)}。黃金和其他 4 檔只有 ${Math.min(...[0, 1, 2, 4].map(j => cr[3][j])).toFixed(2)}～${Math.max(...[0, 1, 2, 4].map(j => cr[3][j])).toFixed(2)}，是最主要的分散；0050 和 0056、00646 和 00757 各約 0.80，有重疊。`;
   };
+  async function renderCombos() {
+    const adv = meta.advisor, ds = await Promise.all(adv.map(a => loadP(a.key)));
+    const rows = adv.map((a, i) => [short(a.name), a.type, ds[i]]);
+    if (!adv.some(a => a.key === (S.applied ? S.applied.key : S.prof.key))) rows.push([`${short(S.name)}（你）`, S.applied ? '自訂' : S.prof.type, S.d]);
+    const cur = S.d;
+    $('#a-combos').innerHTML = `<thead><tr><th>客戶</th><th class="n">股票</th>${CODES.map(c => `<th class="n hide-sm">${c}</th>`).join('')}<th class="n">定存</th><th class="n">預期報酬</th><th class="n">預期波動</th></tr></thead><tbody>` +
+      rows.map(([n, t, d]) => `<tr class="${d === cur ? 'you' : ''}"><td><b>${esc(n)}</b><small style="display:block;color:${MUTED};font-size:14px">${t}・A = ${d.A.toFixed(1)}</small></td><td class="n"><b>${pct(stockOf(d), 0)}</b></td>` +
+        CODES.map((c, j) => `<td class="n hide-sm">${pct(d.weights[j], 0)}</td>`).join('') + `<td class="n">${pct(d.weights[5], 0)}</td><td class="n">${pct(d.expected_return)}</td><td class="n">${pct(d.expected_vol)}</td></tr>`).join('') + '</tbody>';
+  }
   $('#a-risk').addEventListener('input', e => { aShare = Number(e.target.value) / 1000; renderAlloc(); });
   $('#a-reset').addEventListener('click', () => { aShare = null; renderAlloc(); });
   $('#a-out').addEventListener('click', async e => {
@@ -455,8 +474,6 @@
     if (!$('#p-foot')) $('#p-cmp').parentElement.insertAdjacentHTML('afterend', '<p class="foot" id="p-foot"></p>');
     $('#p-foot').textContent = `Sharpe ＝ 每承擔 1 單位波動多賺的報酬，越高越有效率。表格三列用同一種算法（每年依目標比例），上方曲線是真實帳本（整數股、手續費、股利），年化 ${pct(d.reconcile.帳本年化報酬)}。`;
     $('#p-years').innerHTML = yearsSvg(d.vs0050.years);
-    ledgerFilter = 'all'; ledgerN = 12; renderLedger();
-    renderMethods(d);
   };
   const METHOD = { RP: '風險平價（現在用的）', E: '只看風險（最小變異）', D: '先估報酬再最佳化（原本的方法）', S: '用過去平均報酬最佳化' };
   function renderMethods(d) {
@@ -464,7 +481,11 @@
     $('#p-meth').innerHTML = `<thead><tr><th>方法</th><th class="n">年化報酬</th><th class="n">年化波動</th><th class="n">最大跌幅</th><th class="n">Sharpe</th></tr></thead><tbody>` +
       ['RP', 'E', 'D', 'S'].filter(k => d.oos[k]).map(k => `<tr class="${k === M ? 'you' : ''}"><td>${METHOD[k]}</td><td class="n">${pct(d.oos[k].年化報酬)}</td><td class="n">${pct(d.oos[k].年化波動)}</td><td class="n">${pct(d.oos[k].最大回撤)}</td><td class="n">${d.oos[k].Sharpe.toFixed(2)}</td></tr>`).join('') + '</tbody>';
     const mc = (meta.method_check || []).filter(x => x[0] === '2010–2020'), g = n => mc.find(x => x[1].includes(n));
-    $('#p-check').textContent = mc.length ? `換成風險平價是看過 2021 年後的結果才決定的，所以另外用選方法時沒用到的 2010–2020 年資料檢查股票部位：風險平價 Sharpe ${g('風險平價')[4].toFixed(2)}、全部買 0050 ${g('0050')[4].toFixed(2)}、原本的方法 ${g('D ')[4].toFixed(2)}；5 檔平均分 ${g('1/N')[4].toFixed(2)}，略好一點。` : '';
+    $('#p-check').textContent = mc.length ? `換成風險平價是看過 2021 年後的結果才決定的，所以另外用選方法時沒用到的 2010–2020 年資料檢查股票部位（不含定存）：風險平價 Sharpe ${g('風險平價')[4].toFixed(2)}、全部買 0050 ${g('0050')[4].toFixed(2)}、原本的方法 ${g('D ')[4].toFixed(2)}；5 檔平均分 ${g('1/N')[4].toFixed(2)}，略好一點。` : '';
+    const all = meta.method_check || [], names = [...new Set(all.map(x => x[1]))], P = ['2010–2020', '2021–2026'];
+    $('#x-check').innerHTML = `<thead><tr><th>股票部位</th>${P.map(x => `<th class="n">${x}<small style="display:block;font-weight:400;font-size:14px">Sharpe｜最大跌幅</small></th>`).join('')}</tr></thead><tbody>` +
+      names.map(n => `<tr class="${n === '風險平價' ? 'you' : ''}"><td>${esc(n.replace('D 收縮後的切點組合', '原本的方法 D').replace('E 最小變異', '最小變異'))}</td>` +
+        P.map(per => { const r = all.find(x => x[0] === per && x[1] === n); return `<td class="n">${r ? `${r[4].toFixed(2)}｜${pct(r[5], 0)}` : '—'}</td>`; }).join('') + '</tr>').join('') + '</tbody>';
     const ml = meta.ml;
     if (!ml) { $('#p-ml').closest('.card').hidden = true; return; }
     const ok = b => `<i class="ck ${b ? 'yes' : 'no'}" aria-label="${b ? '通過' : '沒通過'}">${b ? '✓' : '✕'}</i>`;
@@ -528,13 +549,14 @@
   R.rebal = () => {
     const d = S.d, rb = d.rebal;
     $('#b-kpis').innerHTML = [
-      ['調整次數', `${rb.n_band + rb.n_annual} 次`, `偏離觸發 ${rb.n_band}、年初換目標 ${rb.n_annual}`],
-      ['每年換手', pct(rb.turnover, 0), '一年買賣的金額占資產'],
-      ['手續費＋證交稅', `${money(d.tco['手續費（元）'] + d.tco['交易稅（元）'])} 元`, `${ymd(meta.oos_period[0])} 起共 ${d.reconcile['交易筆數（不含股利）']} 筆`],
-      ['調整門檻', `±${rb.band * 100}`, '個百分點'],
-    ].map(([k, v, s]) => `<div class="kpi"><span>${k}</span><b>${v}</b><small>${s}</small></div>`).join('');
+      ['調整次數', `${rb.n_band + rb.n_annual} 次`, `偏離觸發 ${rb.n_band}、年初換目標 ${rb.n_annual}`, 'b-count'],
+      ['每年換手', pct(rb.turnover, 0), '一年買賣的金額占資產', 'b-turn'],
+      ['手續費＋證交稅', `${money(d.tco['手續費（元）'] + d.tco['交易稅（元）'])} 元`, `${ymd(meta.oos_period[0])} 起共 ${d.reconcile['交易筆數（不含股利）']} 筆`, 'b-fee'],
+      ['調整門檻', `±${rb.band * 100}`, '個百分點', 'b-band'],
+    ].map(([k, v, s, h]) => `<div class="kpi"><span>${k} ${I(h, k)}</span><b>${v}</b><small>${s}</small></div>`).join('');
+    ledgerFilter = 'all'; ledgerN = 12; renderLedger();
     const lim = 0.1, dr = drift(d);
-    $('#b-drift-sub').textContent = `依 ${ymd(NOW)} 收盤價${HAS_LIVE ? `（${md(BASE)} 之後沒有再交易）` : ''}。看「絕對偏離」：任何一檔和目標差超過 ${rb.band * 100} 個百分點，隔天全部調回目標；每年第一個交易日換上新目標。相對偏離 ＝ 絕對偏離 ÷ 目標，小部位很容易變大，只當參考。`;
+    $('#b-drift-sub').textContent = `依 ${ymd(NOW)} 收盤價${HAS_LIVE ? `（${md(BASE)} 之後沒有再交易）` : ''}。任何一檔和目標差超過 ${rb.band * 100} 個百分點，就全部調回目標；右邊的「相對」只當參考。`;
     $('#b-drift').innerHTML = dr.map(x => {
       const pos = v => (Math.max(-lim, Math.min(lim, v)) + lim) / (2 * lim) * 100;
       return `<div class="drift-row"><span class="tk"><i style="background:${COLOR[x.code]}"></i>${NAME[x.code]}</span>
@@ -596,7 +618,7 @@
     const [cl, cs] = consistencyLight(p);
     const L = [{ 項目: '問卷一致性', 燈號: S.applied ? '黃' : cl, 數值: S.applied ? '自訂風險程度' : (cl === '綠' ? '一致' : cl === '紅' ? '已降一級' : '需留意'), 說明: S.applied ? '目前看的是你在配置分頁自己調的比例，不是問卷建議。' : cs }].concat(d.lights.map(l => l.項目 !== '壓力承受度' ? l :
       { ...l, 數值: l.數值.replace('歷史最大回撤', '最大跌幅'), 說明: `把現在的比例放回 ${meta.history_from.slice(0, 7).replace("-", "/")} 以來的價格算。${l.說明}` }));
-    $('#r-lights').innerHTML = L.map(l => `<div class="light"><div class="h"><i class="lv-${l.燈號}"></i>${l.項目}</div><b>${esc(l.數值)}</b><p>${esc(l.說明)}</p></div>`).join('');
+    $('#r-lights').innerHTML = L.map(l => `<div class="light"><div class="h"><i class="lv-${l.燈號}"></i>${l.項目} ${I('l-' + l.項目, l.項目)}</div><b>${esc(l.數值)}</b><p>${esc(l.說明)}</p></div>`).join('');
     const top = Math.max(0.12, d.lookthrough[0][1] * 1.1);
     $('#r-look').innerHTML = d.lookthrough.map(([n, v]) => `<div class="bar-row"><span>${esc(n)}</span><span class="track"><i style="width:${v / top * 100}%"></i></span><b>${pct(v)}</b></div>`).join('') +
       `<p class="foot">台積電占 0050 約 ${pct(meta.vs0050.tsmc_weight, 0)}（${ymd(meta.vs0050.tsmc_weight_date)}），所以全部買 0050 等於把一半以上押在一家公司；你的配置把它壓在 ${pct(d.lookthrough[0][1])}。</p>`;
@@ -675,7 +697,7 @@
     ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('') +
       `<dt class="total">${ymd(meta.oos_period[1])} 帳戶淨值</dt><dd class="total">${money(end)}</dd>`;
     if (!$('#c-first-row')) $('#c-year').insertAdjacentHTML('afterend', `<p class="foot" id="c-first-row" style="margin:0 0 12px">第一次買進手續費約 <b id="c-first"></b> 元（0.1425%，最低 1 元）。</p>`);
-    $('#c-facts').parentElement.querySelector('h3').textContent = `示範帳本：100 萬放 ${(t['期間（年）']).toFixed(1)} 年實際花了多少`;
+    $('#c-facts-t').textContent = `示範帳本：100 萬放 ${(t['期間（年）']).toFixed(1)} 年實際花了多少`;
     renderCost();
   };
 
@@ -695,6 +717,10 @@
           <td class="hide-sm alert">${[near, ...bad].filter(Boolean).join('；') || '<span style="color:' + MUTED + '">—</span>'}</td>
           <td class="n"><button class="ghost" type="button" data-i="${i}">開啟</button></td></tr>`;
       }).join('') + '</tbody>';
+  };
+  R.method = () => {
+    const adv = meta.advisor;
+    renderMethods(S.d);
     $('#d-who').innerHTML = adv.map((a, i) => `<button class="chip" type="button" data-i="${i}" aria-pressed="${i === dWho}">${esc(short(a.name))}</button>`).join('');
     renderBands();
     const d = S.d;
@@ -726,6 +752,31 @@
     await setProfile(meta.demo[n], n);
     location.hash = '#/overview';
   });
+
+  // ---------- 說明視窗（help.js）----------
+  function helpCtx() {
+    return { d: S.d, meta, prof: S.prof, applied: S.applied, live, NAME, CODES, pct, ppt, money, ymd, md, BASE, NOW, HAS_LIVE,
+      stockOf, curTarget, short, who: short(S.name), since0050 };
+  }
+  function openHelp(key) {
+    const H = window.buildHelp(helpCtx()), f = H[key];
+    if (!f) return;
+    const h = f();
+    const sec = (t, body) => (body ? `<section><h4>${t}</h4>${/^\s*</.test(body) ? body : `<p>${body}</p>`}</section>` : '');
+    $('#info-body').innerHTML = `<h2 id="info-t">${h.t}</h2><p class="one">${h.one}</p>` + sec('怎麼算', h.how) + sec('為什麼這樣做', h.why) +
+      (h.ask && h.ask.length ? `<section><h4>常見問題</h4>${h.ask.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>` : '') +
+      (h.src ? `<p class="src">出處：${esc(h.src)}</p>` : '');
+    const dlg = $('#info');
+    if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.info'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    openHelp(b.dataset.h);
+  });
+  $('#info').addEventListener('click', e => { if (e.target === $('#info')) $('#info').close(); });
+  window.__helpKeys = () => Object.keys(window.buildHelp(helpCtx()));
 
   // ---------- 其他 ----------
   $('#how-open').addEventListener('click', () => $('#how').showModal());

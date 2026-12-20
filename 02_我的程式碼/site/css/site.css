@@ -315,6 +315,39 @@ dialog .close { position: absolute; top: 14px; right: 16px; width: 36px; height:
 .ml-card .verdict { margin: 12px 0 0; font-weight: 800; font-size: 17px; }
 
 /* ---------- 窄螢幕 ---------- */
+/* ---------- 說明（?）與分頁標題 ---------- */
+.page-head { padding: 4px 2px 0; }
+.page-head h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+.page-head p { margin: 4px 0 0; color: var(--muted); font-size: 15px; max-width: 70ch; }
+.info { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; margin-left: 4px; vertical-align: 2px; border-radius: 50%; border: 1.5px solid #C9C0F2; background: var(--brand-soft); color: var(--brand-ink); font: 700 14px/1 var(--num); cursor: pointer; flex: none; }
+.info:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
+.kpi span .info, .light .h .info { width: 20px; height: 20px; font-size: 14px; vertical-align: 0; }
+.chart-title { margin: 0 10px 8px !important; }
+#info { max-width: 720px; max-height: min(86vh, 900px); overflow-y: auto; }
+#info h2 { padding-right: 40px; margin-bottom: 6px; }
+#info .one { font-size: 17px; margin: 0 0 14px; }
+#info section { border-top: 1px solid var(--line); padding: 12px 0 4px; }
+#info h4 { margin: 0 0 6px; font-size: 15px; color: var(--brand-ink); }
+#info section p, #info section li { font-size: 15px; color: #2C3348; margin: 0 0 8px; }
+#info ul, #info ol { margin: 0 0 6px; padding-left: 1.3em; }
+#info details { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px; margin: 0 0 8px; }
+#info summary { cursor: pointer; font-weight: 700; font-size: 15px; }
+#info details p { margin: 8px 0 2px; }
+#info .src { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+#info .small { color: var(--muted); font-size: 14px; margin-top: -2px; }
+.fx { font-family: "Cambria Math", "STIX Two Math", "Times New Roman", var(--txt); font-size: 18px; background: var(--bg); border-radius: var(--r-sm); padding: 10px 14px; margin: 6px 0 10px; overflow-x: auto; white-space: nowrap; line-height: 1.9; }
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 3px; line-height: 1.25; }
+.frac > span:first-child { border-bottom: 1.5px solid currentColor; padding: 0 4px 1px; }
+.frac > span:last-child { padding: 1px 4px 0; }
+table.mini { border-collapse: collapse; font-size: 15px; margin: 4px 0 8px; }
+table.mini th, table.mini td { padding: 4px 12px 4px 0; text-align: left; }
+.ma-row { grid-template-columns: 138px 1fr 92px; }
+.ma-row .track { position: relative; overflow: visible; }
+.ma-row .track em { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); border-radius: 1px; }
+.ma-row b small { display: block; font-family: var(--txt); font-weight: 400; color: var(--muted); font-size: 14px; line-height: 1.2; }
+table.corr td.n, table.corr th.n { text-align: center; }
+.cv { display: inline-block; min-width: 46px; padding: 3px 6px; border-radius: 8px; font-family: var(--num); font-weight: 700; }
+
 @media (max-width: 900px) {
   .bar-in { flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px 8px; }
   .tabs { order: 3; flex-basis: 100%; margin: 0 -14px; padding: 0 14px; }
@@ -340,6 +373,9 @@ dialog .close { position: absolute; top: 14px; right: 16px; width: 36px; height:
   .wb-row { grid-template-columns: 84px minmax(0, 1fr) 84px; gap: 8px; }
 }
 @media (max-width: 520px) {
+  .page-head h2 { font-size: 22px; }
+  .ma-row { grid-template-columns: 96px 1fr 78px; }
+  .fx { font-size: 16px; }
   .brand span { display: none; }
   .vol-tiles { grid-template-columns: 1fr 1fr; }
   .why-row { grid-template-columns: 1fr; gap: 4px; }

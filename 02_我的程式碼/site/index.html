@@ -27,6 +27,7 @@
       <a href="#/rebal" data-view="rebal">再平衡</a>
       <a href="#/risk" data-view="risk">風險</a>
       <a href="#/cost" data-view="cost">成本</a>
+      <a href="#/method" data-view="method">方法</a>
       <a href="#/advisor" data-view="advisor">顧問</a>
     </nav>
     <div class="bar-act">
@@ -82,14 +83,14 @@
   <!-- 總覽 -->
   <section class="view" id="v-overview" hidden>
     <div class="hero">
-      <p class="hero-who" id="o-who"></p>
+      <p class="hero-who"><span id="o-who"></span> <button class="info" type="button" data-h="hero" aria-label="說明：帳戶金額">?</button></p>
       <p class="hero-num" id="o-value"></p>
       <p class="hero-sub" id="o-change"></p>
       <div class="live-strip" id="o-live" hidden></div>
     </div>
     <div class="card chart-card">
       <div class="chart-head">
-        <div class="keys" id="o-keys"></div>
+        <div class="keys" id="o-keys"></div><button class="info" type="button" data-h="o-chart" aria-label="說明：帳戶走勢圖">?</button>
         <div class="seg" id="o-range" role="group" aria-label="期間">
           <button type="button" data-y="1">1 年</button><button type="button" data-y="3">3 年</button><button type="button" data-y="0" aria-pressed="true">全部</button>
         </div>
@@ -99,11 +100,12 @@
     <div class="kpis" id="o-kpis"></div>
     <div class="grid2">
       <div class="card">
-        <h3>給你的建議</h3>
+        <h3>給你的建議 <button class="info" type="button" data-h="o-advice" aria-label="說明：給你的建議">?</button></h3>
         <ul class="advice" id="o-advice"></ul>
       </div>
       <div class="card">
-        <h3>現在的配置</h3>
+        <h3>現在的配置 <button class="info" type="button" data-h="o-alloc" aria-label="說明：現在的配置">?</button></h3>
+        <p class="sub" id="o-alloc-sub"></p>
         <div class="mini-alloc" id="o-alloc"></div>
         <a class="more" href="#/monthly">這個月要買什麼 →</a>
       </div>
@@ -112,6 +114,7 @@
 
   <!-- 配置 -->
   <section class="view" id="v-alloc" hidden>
+    <div class="page-head"><h2>錢怎麼分、為什麼這樣分</h2><p>股票裡 5 檔照波動分配，股票和定存的比例照你的風險程度。這裡是今天開始投資會拿到的配置。</p></div>
     <div class="grid2 wide-left">
       <div class="card">
         <div class="donut-wrap">
@@ -120,7 +123,7 @@
         </div>
         <div class="slider-box">
           <div class="slider-head">
-            <span>風險程度</span>
+            <span>風險程度 <button class="info" type="button" data-h="a-risk" aria-label="說明：風險程度與股票比例">?</button></span>
             <button class="link" id="a-reset" type="button" hidden>回到問卷建議</button>
           </div>
           <input type="range" id="a-risk" min="0" max="1000" step="1" aria-label="風險程度：往右越積極">
@@ -130,7 +133,7 @@
       </div>
       <div class="card">
         <div class="amount">
-          <label for="a-amount">打算投入</label>
+          <label for="a-amount">打算投入</label> <button class="info" type="button" data-h="a-table" aria-label="說明：要買幾股">?</button>
           <div class="money-in"><span>NT$</span><input id="a-amount" inputmode="numeric" autocomplete="off"></div>
         </div>
         <div class="table-scroll"><table class="holdings" id="a-table"></table></div>
@@ -138,21 +141,33 @@
       </div>
     </div>
     <div class="card">
-      <h3>為什麼是這個比例</h3>
+      <h3>為什麼是這個比例 <button class="info" type="button" data-h="a-why" aria-label="說明：風險平價">?</button></h3>
       <p class="sub">波動越大的 ETF 放越少（風險平價），每一檔對組合的晃動貢獻差不多；股票和定存的比例由你的風險程度決定。</p>
       <div class="why" id="a-why"></div>
+    </div>
+    <div class="card">
+        <h3>大家的組合差在哪 <button class="info" type="button" data-h="a-combos" aria-label="說明：大家的組合">?</button></h3>
+        <p class="sub">每個人都買同樣 5 檔，股票裡的比例也一樣；不同的只有股票和定存各放多少。</p>
+        <div class="table-scroll"><table class="cmp combos" id="a-combos"></table></div>
+    </div>
+    <div class="card">
+        <h3>為什麼是這 5 檔 <button class="info" type="button" data-h="a-five" aria-label="說明：為什麼是這 5 檔">?</button></h3>
+        <p class="sub">五種不同的報酬來源，都在台灣上市，用台幣、零股就能買。數字是兩檔漲跌的相關係數：越接近 1 越同步，越低越能分散。</p>
+        <div class="table-scroll"><table class="corr" id="a-five"></table></div>
+        <p class="foot" id="a-five-foot"></p>
     </div>
   </section>
 
   <!-- 每月投入 -->
   <section class="view" id="v-monthly" hidden>
+    <div class="page-head"><h2>這個月的錢要買什麼</h2><p>輸入每月要投入的金額，機器人告訴你每一檔買幾股。只買不賣。</p></div>
     <div class="grid2 wide-left">
       <div class="card">
         <div class="amount">
           <label for="m-amount">每月投入</label>
           <div class="money-in"><span>NT$</span><input id="m-amount" inputmode="numeric" autocomplete="off"></div>
         </div>
-        <p class="label">你現在持有</p>
+        <p class="label">你現在持有 <button class="info" type="button" data-h="m-src" aria-label="說明：你現在持有">?</button></p>
         <div class="chips" id="m-src" role="group" aria-label="目前持股">
           <button class="chip" type="button" data-s="demo">示範帳戶的持股</button>
           <button class="chip" type="button" data-s="zero">還沒開始投資</button>
@@ -162,14 +177,14 @@
         <p class="foot" id="m-src-note"></p>
       </div>
       <div class="card">
-        <h3>這個月要買</h3>
+        <h3>這個月要買 <button class="info" type="button" data-h="m-how" aria-label="說明：每月投入怎麼算">?</button></h3>
         <p class="sub" id="m-sub"></p>
         <div class="table-scroll"><table class="holdings" id="m-table"></table></div>
         <p class="foot" id="m-foot"></p>
       </div>
     </div>
     <div class="card">
-      <h3>買完之後離目標多遠</h3>
+      <h3>買完之後離目標多遠 <button class="info" type="button" data-h="m-bars" aria-label="說明：買完之後離目標多遠">?</button></h3>
       <p class="sub">新錢優先補比例不夠的那幾檔，不賣任何一檔，所以不用付證交稅。灰色是買之前，彩色是買之後，直線是目標。</p>
       <div class="wbars" id="m-bars"></div>
       <p class="note-line" id="m-verdict"></p>
@@ -178,80 +193,73 @@
 
   <!-- 績效 -->
   <section class="view" id="v-perf" hidden>
+    <div class="page-head"><h2>照規則做，過去賺了多少</h2><p>從 2020/12/31 拿 100 萬開始的回測，和 0050 公平地比。</p></div>
     <div class="card chart-card">
+      <h3 class="chart-title">你的帳戶和 0050 <button class="info" type="button" data-h="p-chart" aria-label="說明：三條線各是什麼">?</button></h3>
       <div class="chart-head">
         <div class="keys toggles" id="p-keys"></div>
       </div>
       <div class="chart tall" id="p-chart"></div>
     </div>
     <div class="card">
-      <h3>同一段期間比一比</h3>
+      <h3>同一段期間比一比 <button class="info" type="button" data-h="p-cmp" aria-label="說明：四個指標">?</button></h3>
       <p class="sub" id="p-sub"></p>
       <div class="table-scroll"><table class="cmp" id="p-cmp"></table></div>
     </div>
     <div class="card">
-      <h3>每一年</h3>
+      <h3>每一年 <button class="info" type="button" data-h="p-years" aria-label="說明：每一年">?</button></h3>
       <div class="years" id="p-years"></div>
-    </div>
-    <div class="card">
-      <div class="row-head">
-        <h3>交易紀錄</h3>
-        <div class="chips small" id="p-filter"></div>
-      </div>
-      <ol class="ledger" id="p-ledger"></ol>
-      <button class="link" id="p-more" type="button">顯示更多</button>
-    </div>
-    <div class="card">
-      <h3>為什麼用風險平價</h3>
-      <p class="sub" id="p-meth-sub"></p>
-      <div class="table-scroll"><table class="cmp" id="p-meth"></table></div>
-      <p class="foot" id="p-check"></p>
-    </div>
-    <div class="card">
-      <h3>機器學習試過了，沒有採用</h3>
-      <p class="sub">兩條線都在看結果之前先寫好判定規則（2026-12-08 預先登記），三個條件全部通過才會換掉原本的方法。比較對象是當時的方法（方案 D）。</p>
-      <div class="ml-grid" id="p-ml"></div>
     </div>
   </section>
 
   <!-- 再平衡 -->
   <section class="view" id="v-rebal" hidden>
+    <div class="page-head"><h2>什麼時候調整、實際買賣了什麼</h2><p>比例跑掉超過 ±5 個百分點就調回目標，每年初換一次目標；每一筆買賣都有紀錄。</p></div>
     <div class="kpis" id="b-kpis"></div>
     <div class="card">
-      <h3>現在離目標多遠</h3>
+      <h3>現在離目標多遠 <button class="info" type="button" data-h="b-drift" aria-label="說明：現在離目標多遠">?</button></h3>
       <p class="sub" id="b-drift-sub"></p>
       <div class="drift" id="b-drift"></div>
       <div id="b-alert"></div>
     </div>
     <div class="card">
-      <h3>比例怎麼變</h3>
+      <h3>比例怎麼變 <button class="info" type="button" data-h="b-stack" aria-label="說明：比例怎麼變">?</button></h3>
       <p class="sub">每一條色帶是一檔 ETF 占你資產的比例，最上面灰色是定存。直線是調整的那一天，移到圖上看當天的比例。</p>
       <div class="stack-wrap"><svg class="stack" id="b-stack" role="img" aria-label="各檔比例隨時間變化"></svg><div class="tip" id="b-tip" hidden></div></div>
       <div class="keys" id="b-keys"></div>
     </div>
     <div class="card">
-      <h3>每一次調整</h3>
+      <h3>每一次調整 <button class="info" type="button" data-h="b-events" aria-label="說明：每一次調整">?</button></h3>
       <ol class="events" id="b-events"></ol>
+    </div>
+    <div class="card">
+      <div class="row-head">
+        <h3>交易紀錄 <button class="info" type="button" data-h="p-ledger" aria-label="說明：交易紀錄">?</button></h3>
+        <div class="chips small" id="p-filter"></div>
+      </div>
+      <ol class="ledger" id="p-ledger"></ol>
+      <button class="link" id="p-more" type="button">顯示更多</button>
     </div>
   </section>
 
   <!-- 風險 -->
   <section class="view" id="v-risk" hidden>
+    <div class="page-head"><h2>最壞會怎樣、有沒有押太重</h2><p>四顆燈號檢查配置，下面拆開看你實際持有哪些公司、波動有沒有失控。</p></div>
     <div class="lights" id="r-lights"></div>
     <div class="grid2">
       <div class="card">
-        <h3>你實際持有的公司</h3>
+        <h3>你實際持有的公司 <button class="info" type="button" data-h="r-look" aria-label="說明：持股穿透">?</button></h3>
         <p class="sub">把 ETF 拆開成成分股，單一公司占你全部資金的比例。</p>
         <div class="bars" id="r-look"></div>
       </div>
       <div class="card">
-        <h3>波動有沒有守在目標</h3>
+        <h3>波動有沒有守在目標 <button class="info" type="button" data-h="r-vol" aria-label="說明：波動有沒有守在目標">?</button></h3>
         <p class="sub" id="r-vol-sub"></p>
         <div class="vbars" id="r-volyears"></div>
       </div>
     </div>
     <div class="card">
-      <h3>市場現在晃不晃</h3>
+      <h3>市場現在晃不晃 <button class="info" type="button" data-h="r-ewma" aria-label="說明：EWMA">?</button></h3>
       <p class="sub" id="r-tiles-sub">每天更新的波動估計（EWMA），和這檔 ETF 平常的水準比。</p>
       <div class="vol-tiles" id="r-tiles"></div>
       <div class="chart" id="r-chart"></div>
@@ -261,8 +269,10 @@
 
   <!-- 成本 -->
   <section class="view" id="v-cost" hidden>
+    <div class="page-head"><h2>一年要花多少費用</h2><p>ETF 內扣費用加上買賣的手續費和稅，一項一項算給你看。</p></div>
     <div class="grid2">
       <div class="card">
+        <h3>每年持有成本 <button class="info" type="button" data-h="c-year" aria-label="說明：每年持有成本">?</button></h3>
         <div class="amount">
           <label for="c-amount">投入金額</label>
           <div class="money-in"><span>NT$</span><input id="c-amount" inputmode="numeric" autocomplete="off"></div>
@@ -273,39 +283,65 @@
         <p class="foot">ETF 內扣費用（經理費、保管費）每天從淨值扣除，已經反映在績效裡，不會另外再扣一次；這裡把它算出來，讓你知道花在哪。</p>
       </div>
       <div class="card">
-        <h3>示範帳本實際花了多少</h3>
+        <h3><span id="c-facts-t">示範帳本實際花了多少</span> <button class="info" type="button" data-h="c-facts" aria-label="說明：示範帳本實際花了多少">?</button></h3>
         <dl class="facts" id="c-facts"></dl>
       </div>
     </div>
     <div class="card">
-      <h3>每檔 ETF 的費用率</h3>
+      <h3>每檔 ETF 的費用率 <button class="info" type="button" data-h="c-fees" aria-label="說明：費用率">?</button></h3>
       <div class="table-scroll"><table class="fees" id="c-fees"></table></div>
     </div>
   </section>
 
-  <!-- 顧問 -->
-  <section class="view" id="v-advisor" hidden>
+  <!-- 方法 -->
+  <section class="view" id="v-method" hidden>
+    <div class="page-head"><h2>為什麼用這個方法</h2><p>試過哪些方法、用沒看過的資料怎麼驗證、哪些做了但沒有採用。</p></div>
     <div class="card">
-      <h3>客戶總表</h3>
-      <p class="sub">四位示範客戶。按「開啟」切換到該客戶的畫面。</p>
-      <div class="table-scroll"><table class="clients" id="d-clients"></table></div>
+      <h3>4 種方法比一比 <button class="info" type="button" data-h="x-meth" aria-label="說明：4 種方法">?</button></h3>
+      <p class="sub" id="p-meth-sub"></p>
+      <div class="table-scroll"><table class="cmp" id="p-meth"></table></div>
+    </div>
+    <div class="card">
+      <h3>用沒看過的 10 年再檢查 <button class="info" type="button" data-h="x-check" aria-label="說明：2010–2020 再檢查">?</button></h3>
+      <p class="sub" id="p-check"></p>
+      <div class="table-scroll"><table class="cmp" id="x-check"></table></div>
     </div>
     <div class="card">
       <div class="row-head">
-        <h3>再平衡門檻試算</h3>
+        <h3>再平衡門檻試算 <button class="info" type="button" data-h="x-bands" aria-label="說明：再平衡門檻試算">?</button></h3>
         <div class="chips small" id="d-who"></div>
       </div>
       <p class="sub">同一位客戶，偏離幾個百分點才調整。門檻越小交易越多；目前規則是 5 個百分點。這裡照門檻實際調整、扣單邊 0.1% 成本，所以數字和績效分頁（每年依目標比例）略有不同。</p>
       <div class="table-scroll"><table class="cmp" id="d-bands"></table></div>
     </div>
     <div class="card">
-      <h3>資料與版本</h3>
+      <h3>機器學習試過了，沒有採用 <button class="info" type="button" data-h="x-ml" aria-label="說明：機器學習">?</button></h3>
+      <p class="sub">兩條線都在看結果之前先寫好判定規則（2026-12-08 預先登記），三個條件全部通過才會換掉原本的方法。比較對象是當時的方法（方案 D）。</p>
+      <div class="ml-grid" id="p-ml"></div>
+    </div>
+    <div class="card">
+      <h3>資料與版本 <button class="info" type="button" data-h="x-audit" aria-label="說明：資料與版本">?</button></h3>
       <dl class="facts" id="d-audit"></dl>
+    </div>
+  </section>
+
+  <!-- 顧問 -->
+  <section class="view" id="v-advisor" hidden>
+    <div class="page-head"><h2>所有客戶一覽</h2><p>給理財顧問看的總表：誰有燈號、誰快要需要調整。</p></div>
+        <div class="card">
+      <h3>客戶總表 <button class="info" type="button" data-h="d-clients" aria-label="說明：客戶總表">?</button></h3>
+      <p class="sub">四位示範客戶。按「開啟」切換到該客戶的畫面。</p>
+      <div class="table-scroll"><table class="clients" id="d-clients"></table></div>
     </div>
   </section>
 </main>
 
 <footer class="foot-bar"><p id="footer"></p></footer>
+
+<dialog id="info" aria-labelledby="info-t">
+  <form method="dialog"><button class="close" aria-label="關閉">×</button></form>
+  <div id="info-body"></div>
+</dialog>
 
 <dialog id="how">
   <form method="dialog"><button class="close" aria-label="關閉">×</button></form>
@@ -325,6 +361,7 @@
 <script src="vendor/lightweight-charts.standalone.production.js"></script>
 <script src="js/scoring.js"></script>
 <script src="js/profile.js"></script>
+<script src="js/help.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

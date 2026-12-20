@@ -21,7 +21,7 @@ tco.py        持有總成本：ETF 內扣費用（只揭露，不重扣）＋�
 ../export_site.py ＋ ../site/  獨立網頁：75 種輪廓預先算好成 JSON，瀏覽器只用作業一 scoring.js 計分與查表
 ../更新價格.py                  回測之後的最新收盤價（site/data/live.json），GitHub Actions 每週六自動更新；不改回測
 registry.py   註冊表：新增預期報酬來源或分析模組，不必改既有程式（見「新作業怎麼加進來」）
-tests/        這裡的測試數以 `python3 -m unittest discover` 輸出為準（目前 230 個）
+tests/        這裡的測試數以 `python3 -m unittest discover` 輸出為準（目前 231 個）
 ../run_backtest.py   一鍵重現：固定資料與參數，輸出回測、交易紀錄、週轉率與 manifest（SHA-256），`--check` 逐檔比對
 ../研究模組/資料/清理價格資料.py  由作業三原始價格檔產生已驗證價格檔（逐日對證交所官方收盤與除權息：刪 1 天、補 3 天、修 19 筆日報酬）
 ml_views.py   機器學習形成 BL 觀點：特徵工程、Lasso／Ridge（numpy 自寫）、時間序列 CV、歷史校準 Q 與 Ω、逐月回測、置換檢定

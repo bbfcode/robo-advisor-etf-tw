@@ -204,10 +204,11 @@ def meta(md, closes):
 
 
 def rp_meta(md):
-    """風險平價的即時公式：股票比例 s = min(1, SR ÷ (A·σp))，股票內比例 = w；網頁滑桿用它，test_site_parity 檢查和 p/*.json 一致"""
+    """風險平價的即時公式：股票比例 s = min(1, SR ÷ (A·σp))，股票內比例 = w；網頁滑桿用它，test_site_parity 檢查和 p/*.json 一致。corr 是同一個 Σ 換成的相關係數（配置分頁「為什麼是這 5 檔」）"""
     w = optimize.risk_parity(market.bayes_stein(md)[0])
     return {"w": [r(x, 8) for x in w], "sigma": r(float(np.sqrt(w @ md.Sigma @ w)), 8),
             "vols": [r(x, 6) for x in np.sqrt(np.diag(md.Sigma))],
+            "corr": [[r(x, 3) for x in row] for row in (md.Sigma / np.outer(np.sqrt(np.diag(md.Sigma)), np.sqrt(np.diag(md.Sigma))))],
             "sr0": r(optimize.launch_sharpe(md.returns), 8), "launch_year": config.LAUNCH_YEAR, "rf": config.RF}
 
 
