@@ -94,6 +94,19 @@ def ml_card():
     ic = ic["合併版（正式）"].groupby(ic["月底"].str[:4]).mean()
     out["報酬線"]["ic_years"] = [[y, r(v, 4)] for y, v in ic.items()]                      # 每年平均的每月排名相關（1＝全猜對、0＝亂猜、−1＝全猜反）
     out["models"] = [m for m in sig.index if "合併" not in m]
+    f = ML_OUT / "和現在的方法比.csv"                                       # ml_vs_now.py：同一個機器人，只差有沒有加機器學習
+    if f.exists():
+        t = pd.read_csv(f, encoding="utf-8-sig")
+        out["now"] = {"period": [t["起"].iloc[0], t["迄"].iloc[0]], "months": int(t["總月數"].iloc[0]),
+                      "brake_months": int(t["減碼月數"].max()),
+                      "rows": [[c, {k: [int(g.loc[n, "100萬變成"]), r(g.loc[n, "Sharpe"], 4), r(g.loc[n, "最大回撤"], 4)]
+                                    for k, n in (("now", "現在的方法"), ("brake", "加上踩煞車"), ("tilt", "加上挑強弱"),
+                                                 ("monthly", "對照：每月調整、不用機器學習"))}]
+                               for c, g in ((c, g.set_index("做法")) for c, g in t.groupby("客戶", sort=False))]}
+        b = pd.read_csv(ML_OUT / "踩煞車逐月.csv", encoding="utf-8-sig")
+        b = b[b["客戶"] == "林同學"].reset_index(drop=True)
+        i = int((b["加上踩煞車"] - b["現在的方法"]).idxmin())                   # 少賺最多的那個月，和它的前一個月
+        out["now"]["example"] = [[b.loc[j, "月份"], r(b.loc[j, "現在的方法"], 4), r(b.loc[j, "加上踩煞車"], 4)] for j in (i - 1, i)]
     return out
 
 

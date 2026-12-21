@@ -6,6 +6,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+import pandas as pd
+
 from robo_core import config, ledger, market, profiling, rebalance
 
 SITE = Path(__file__).resolve().parents[2] / "site"
@@ -150,6 +152,16 @@ class SiteExtras(unittest.TestCase):
         for line in ("報酬線", "風險線"):
             self.assertEqual(meta["ml"][line]["adopted"], v[line]["轉正"])
             self.assertEqual(meta["ml"][line]["adopted"], all(meta["ml"][line]["cond"]))
+        # 網頁「加進來會更好嗎」的表：和 ml_vs_now.py 的輸出一致，而且「四位都比較少」這句話是真的
+        t = pd.read_csv(config.FINAL_OUT / "ML兩條線" / "和現在的方法比.csv", encoding="utf-8-sig").set_index(["客戶", "做法"])
+        self.assertEqual(len(meta["ml"]["now"]["rows"]), 4)
+        for c, x in meta["ml"]["now"]["rows"]:
+            for k, n in (("now", "現在的方法"), ("brake", "加上踩煞車"), ("tilt", "加上挑強弱")):
+                self.assertEqual(x[k][0], t.loc[(c, n), "100萬變成"])
+                self.assertAlmostEqual(x[k][1], t.loc[(c, n), "Sharpe"], places=3)
+            for k in ("brake", "tilt"):
+                self.assertLess(x[k][0], x["now"][0])
+                self.assertLess(x[k][1], x["now"][1])
 
 
 HELP_JS = r"""

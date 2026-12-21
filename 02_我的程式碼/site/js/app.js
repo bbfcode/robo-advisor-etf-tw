@@ -504,31 +504,37 @@
     $('#p-check').textContent = mc.length ? `換成風險平價是看過 2021 年後的結果才決定的，所以另外用選方法時沒用到的 2010–2020 年資料檢查股票部位（不含定存）：風險平價 Sharpe ${g('風險平價')[4].toFixed(2)}、全部買 0050 ${g('0050')[4].toFixed(2)}、原本的方法 ${g('D ')[4].toFixed(2)}；5 檔平均分 ${g('1/N')[4].toFixed(2)}，略好一點。` : '';
     const all = meta.method_check || [], names = [...new Set(all.map(x => x[1]))], P = ['2010–2020', '2021–2026'];
     $('#x-check').innerHTML = `<thead><tr><th>股票部位</th>${P.map(x => `<th class="n">${x}<small style="display:block;font-weight:400;font-size:14px">Sharpe｜最大跌幅</small></th>`).join('')}</tr></thead><tbody>` +
-      names.map(n => `<tr class="${n === '風險平價' ? 'you' : ''}"><td>${esc(n.replace('D 收縮後的切點組合', '原本的方法 D').replace('E 最小變異', '最小變異'))}</td>` +
+      names.map(n => `<tr class="${n === '風險平價' ? 'you' : ''}"><td>${esc(n.replace('D 收縮後的切點組合', '先估報酬再最佳化（原本的方法）').replace('E 最小變異', '最小變異'))}</td>` +
         P.map(per => { const r = all.find(x => x[0] === per && x[1] === n); return `<td class="n">${r ? `${r[4].toFixed(2)}｜${pct(r[5], 0)}` : '—'}</td>`; }).join('') + '</tr>').join('') + '</tbody>';
     const ml = meta.ml;
     if (!ml) { $('#p-ml').closest('.card').hidden = true; return; }
-    const ok = b => `<i class="ck ${b ? 'yes' : 'no'}" aria-label="${b ? '通過' : '沒通過'}">${b ? '✓' : '✕'}</i>`;
-    const imax = Math.max(...ml.風險線.top.map(t => t[3]));                      // 兩張卡用同一把尺，才看得出報酬線的特徵都差不多弱
-    const card = (line, title, what, result, sel, extra = '') => {
-      const L = ml[line];
-      return `<div class="ml-card"><h4>${title}</h4><p class="what">${what}</p><p class="ml-res">${result}</p>${extra}
-        <h5>特徵：做了 ${L.n_features} 個，樹模型最看重的 5 個</h5>
+    const N = ml.now, wan = v => Math.round(v / 1e4), R0 = ml.報酬線, R1 = ml.風險線;
+    if (N) {
+      const less = (x, k) => wan(x.now[0]) - wan(x[k][0]), worse = N.rows.every(([, x]) => ['brake', 'tilt'].every(k => x[k][0] < x.now[0] && x[k][1] < x.now[1]));
+      const cell = (x, k) => `<td class="n">${wan(x[k][0])} 萬<small>${less(x, k) >= 0 ? '少' : '多'} ${Math.abs(less(x, k))} 萬</small></td>`;
+      $('#p-mlnow').innerHTML = `<p class="ml-answer">${worse ? '不會。這段期間四位客戶加了都賺比較少，所以現在的配置沒有用它。' : '不一定，每位客戶結果不同，所以現在的配置沒有用它。'}</p>
+        <div class="table-scroll"><table class="cmp ml-now"><thead><tr><th>100 萬<br>變成</th><th class="n">現在的方法<small>沒有加</small></th><th class="n">加用法 1<small>猜波動</small></th><th class="n">加用法 2<small>猜強弱</small></th></tr></thead><tbody>` +
+        N.rows.map(([c, x]) => `<tr><td>${esc(c)}</td><td class="n best">${wan(x.now[0])} 萬</td>${cell(x, 'brake')}${cell(x, 'tilt')}</tr>`).join('') +
+        `</tbody></table></div><p class="what">從 ${ymd(N.period[0])} 算到 ${ymd(N.period[1])}，已扣交易成本。起點和總覽不同，所以金額不一樣。</p>`;
+    }
+    const imax = Math.max(...R1.top.map(t => t[3]));                             // 兩張卡用同一把尺，才看得出報酬線的特徵都差不多弱
+    const card = (L, title, what, result, chart, after, sel) => `<div class="ml-card"><h4>${title}</h4><p class="what">${what}</p><p class="ml-res">${result}</p><div id="${chart}"></div>
+        <p class="ml-why">${after}</p>
+        <details><summary>模型看哪些線索（${L.n_features} 個）</summary><p class="what">最看重的 5 個：</p>
         <div class="ml-imp">${L.top.slice(0, 5).map(t => `<span>${esc(t[1])}</span><span class="track"><i style="width:${t[3] / imax * 100}%"></i></span><b>${pct(t[3], 0)}</b>`).join('')}</div>
-        <p class="what">${sel}</p>
-        <h5>能不能交給它決定買賣？三個條件要全過</h5>
-        <ul class="conds"><li>${ok(L.cond[0])}四位客戶 Sharpe 都不輸原方法（平均 ${L.sharpe_ml.toFixed(2)} vs ${L.sharpe_d.toFixed(2)}）</li>
-        <li>${ok(L.cond[1])}四位客戶最大跌幅都比較小</li><li>${ok(L.cond[2])}把資料順序打亂重跑，結果明顯比較差（p = ${L.perm_p.toFixed(2)}，要 &lt; 0.05）</li></ul>
-        <p class="verdict">${L.adopted ? '通過，交給它' : '沒有全過，先不交給它'}</p></div>`;
-    };
-    const R0 = ml.報酬線, R1 = ml.風險線, lasso = R1.top.filter(t => t[2] >= 0.99).map(t => esc(t[1]));
+        <p class="what">${sel}</p></details></div>`;
+    const ex = N && N.example, ym = x => `${+x.slice(0, 4)} 年 ${+x.slice(5)} 月`;
+    const eg = ex && ex[0][1] < 0 ? `例如林同學：${ym(ex[0][0])}跌 ${pct(-ex[0][1])}，踩煞車跌 ${pct(-ex[0][2])}；下個月漲 ${pct(ex[1][1])}，踩煞車只漲 ${pct(ex[1][2])}。` : '';
+    const lasso = R1.top.filter(t => t[2] >= 0.99).map(t => esc(t[1]));
     $('#p-ml').innerHTML =
-      card('風險線', '猜波動：下個月會多晃', '預測會很晃時，先把一部分股票移到定存。',
-        `猜得到。均方誤差比「下個月和這個月一樣」的猜法少 ${pct(R1.quality.r2_vs_naive, 0)}。`,
-        `Lasso（自動刪掉沒用的特徵）每個月都留下：${lasso.join('、')}。`, '<div id="p-mltrack"></div>') +
-      card('報酬線', '猜報酬：下個月哪幾檔比較強', '預測結果當作 Black-Litterman 的觀點，再算配置。',
-        `幾乎猜不到。排名猜對方向的月份只有 ${pct(R0.quality.pos, 0)}，和丟銅板差不多。`,
-        R0.lasso_any ? '部分特徵被 Lasso 留下。' : `Lasso（自動刪掉沒用的特徵）一個都沒留下。每月排名相關（Rank IC）平均 ${R0.quality.rank_ic.toFixed(3)}，統計上不顯著（t = ${R0.quality.t.toFixed(1)}）。`, '<div id="p-mlic"></div>');
+      card(R1, '用法 1：猜下個月會多晃', '猜會很晃，就先踩煞車：把一部分股票換成定存。',
+        `猜得到。比「下個月和這個月一樣」的猜法，誤差少 ${pct(R1.quality.r2_vs_naive, 0)}。`, 'p-mltrack',
+        N ? `但是沒有多賺：${N.months} 個月裡有 ${N.brake_months} 個月先換成定存，下跌時少跌一點，反彈時少賺更多。${eg}` : '',
+        `Lasso 會自動刪掉沒用的線索，每個月都留下：${lasso.join('、')}。`) +
+      card(R0, '用法 2：猜下個月哪幾檔比較強', '猜會比較強的多買一點，比較弱的少買一點。',
+        `幾乎猜不到。猜對方向的月份只有 ${pct(R0.quality.pos, 0)}，和丟銅板差不多。`, 'p-mlic',
+        '猜不準還照著買賣，結果比不猜還差。',
+        R0.lasso_any ? '部分線索被 Lasso 留下。' : 'Lasso 會自動刪掉沒用的線索，這裡每個月都全部刪光，等於說「看不出來」。');
     if (R0.ic_years) $('#p-mlic').innerHTML = mlIcSvg(R0.ic_years);
     if (R1.track) $('#p-mltrack').innerHTML = mlTrackSvg(R1.track);
   }
@@ -542,7 +548,7 @@
       s += `<rect x="${cx - bw / 2}" y="${y(Math.max(0, v))}" width="${bw}" height="${Math.max(1.5, Math.abs(y(v) - y(0)))}" rx="3" fill="${BRAND}"/>`;
       if (yr % (W < 380 ? 4 : 2) === 0) s += `<text x="${cx}" y="${H - 6}" text-anchor="middle">${yr}</text>`;
     });
-    return s + `</svg><div class="keys"><span><i class="dot" style="background:${BRAND}"></i>每年平均排名相關（+1 全猜對，0 亂猜）</span></div>`;
+    return s + `</svg><div class="keys"><span><i class="dot" style="background:${BRAND}"></i>每年猜得多準（+1 全猜對，0 亂猜，−1 全猜反）</span></div>`;
   }
   function mlTrackSvg(tr) {                                       // 模型每月預測的波動 vs 後來實際的波動（5 檔平均）
     const W = Math.min(620, Math.max(250, $('#p-mltrack').clientWidth || 480)), H = 190, L = 40, bot = 26, top = 10, hi = Math.max(...tr.flatMap(t => [t[1], t[2]])) * 1.05;

@@ -353,12 +353,13 @@ dialog .close { position: absolute; top: 14px; right: 16px; width: 36px; height:
 .ml-imp { display: grid; grid-template-columns: max-content minmax(0, 1fr) 40px; gap: 7px 12px; align-items: center; font-size: 15px; margin-bottom: 10px; }
 .ml-imp .track { height: 10px; border-radius: 9px; background: #DDE3EC; overflow: hidden; } .ml-imp .track i { display: block; height: 100%; border-radius: 9px; background: var(--navy); }
 .ml-imp b { text-align: right; font-family: var(--num); }
-.conds { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 15px; }
-.conds li { display: grid; grid-template-columns: 24px 1fr; gap: 6px; }
-.ck { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; margin-top: 2px; }
-.ck.yes { background: var(--go-bg); color: var(--go); }
-.ck.no { background: var(--stop-bg); color: var(--stop); }
-.ml-card .verdict { margin: 12px 0 0; font-weight: 800; font-size: 17px; }
+.ml-answer { margin: 14px 0 10px; font-size: 22px; font-weight: 800; line-height: 1.4; }
+.ml-now small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+.ml-now .best { font-weight: 800; background: var(--go-bg); }
+#p-mlnow .what { margin: 8px 0 18px; color: var(--muted); font-size: 15px; }
+.ml-why { margin: 12px 0; font-size: 16px; }
+.ml-card details { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px; }
+.ml-card summary { cursor: pointer; font-weight: 700; font-size: 15px; color: var(--brand); }
 
 /* ---------- 窄螢幕 ---------- */
 /* ---------- 說明（?）與分頁標題 ---------- */
@@ -413,6 +414,8 @@ table.corr td.n, table.corr th.n { text-align: center; }
   .facets { grid-template-columns: 1fr; }
   .hide-sm { display: none; }
   .ml-grid { grid-template-columns: 1fr; }
+  .ml-now th, .ml-now td { padding-left: 4px; padding-right: 6px; font-size: 15px; }
+  .ml-now small { white-space: nowrap; }
   .wb-row { grid-template-columns: 84px minmax(0, 1fr) 84px; gap: 8px; }
 }
 @media (max-width: 520px) {

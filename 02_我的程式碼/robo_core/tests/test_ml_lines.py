@@ -4,6 +4,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
+import ml_vs_now
 from robo_core import config, ml_data, ml_lines as ml, ml_views as v1, rebalance
 
 
@@ -179,6 +180,9 @@ class RiskLine(unittest.TestCase):
     def test_keys_are_next_month(self):
         tg, _ = self.targets(1.0)
         self.assertEqual(tg.index[0], 202201)
+        same = ml_vs_now.tilt_targets(self.returns, self.plan, dates=self.dates)      # 沒有機器學習的觀點＝現在的年度目標
+        self.assertEqual(list(same.index), list(tg.index))
+        np.testing.assert_allclose(same.values, np.tile(self.plan.loc[2022].values, (len(same), 1)))
 
 
 class RebalanceWindow(unittest.TestCase):
