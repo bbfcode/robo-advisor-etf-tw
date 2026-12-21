@@ -70,10 +70,11 @@ def ml_card():
         desc = (feats[feats["哪條線"] == line].set_index("特徵")["財經理由"].str.split("：").str[0]
                 .str.replace(r"（[^）]*）", "", regex=True).str.strip())
         rank = ((imp["XGBoost_平均名次"] + imp["LightGBM_平均名次"]) / 2).sort_values()
+        weight = (imp["XGBoost_平均重要度"] + imp["LightGBM_平均重要度"]) / 2          # 每個模型的重要度加總為 1
         v = verdict[line]
         out[line] = {
             "n_features": int(len(desc)),
-            "top": [[f, desc.get(f, f), r(imp.loc[f, "Lasso_選中比例"], 3)] for f in rank.index[:6]],
+            "top": [[f, desc.get(f, f), r(imp.loc[f, "Lasso_選中比例"], 3), r(weight[f], 4)] for f in rank.index[:6]],
             "lasso_any": bool((imp["Lasso_選中比例"] > 0).any()),
             "sharpe_ml": r(v["真實版平均Sharpe"], 4), "sharpe_d": r(v["方案D平均Sharpe"], 4),
             "cond": [bool(v["條件1_四位客戶Sharpe都不輸方案D"]), bool(v["條件2_四位客戶最大回撤都較小"]), bool(v["條件3_通過"])],
@@ -85,6 +86,13 @@ def ml_card():
     out["報酬線"]["quality"] = {"rank_ic": r(s["平均每月Rank_IC"], 4), "t": r(s["Rank_IC的NW_t"], 3), "pos": r(s["Rank_IC為正的月份比例"], 3)}
     out["風險線"]["quality"] = {"r2_vs_naive": r(vq.loc["合併版（正式）", "相對naive的R2"], 4), "corr": r(vq.loc["合併版（正式）", "相關係數"], 4),
                               "corr_naive": r(vq.loc["下個月＝本月（naive 對照）", "相關係數"], 4)}
+    etfs = [c for c in NAMES if c != "定存"]
+    pv = pd.read_csv(ML_OUT / "風險線_預測波動.csv", encoding="utf-8-sig").dropna()          # 最後一個月還沒有實際值，不畫
+    out["風險線"]["track"] = [[x["月底"][:7], r(np.mean([x[f"預測_{c}"] for c in etfs]), 4), r(np.mean([x[f"實際_{c}"] for c in etfs]), 4)]
+                             for _, x in pv.iterrows()]                                  # 5 檔平均：月底時預測的下個月波動、後來實際的波動
+    ic = pd.read_csv(ML_OUT / "報酬線_每月RankIC.csv", encoding="utf-8-sig")
+    ic = ic["合併版（正式）"].groupby(ic["月底"].str[:4]).mean()
+    out["報酬線"]["ic_years"] = [[y, r(v, 4)] for y, v in ic.items()]                      # 每年平均的每月排名相關（1＝全猜對、0＝亂猜、−1＝全猜反）
     out["models"] = [m for m in sig.index if "合併" not in m]
     return out
 

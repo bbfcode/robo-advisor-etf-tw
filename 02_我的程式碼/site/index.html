@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ETF 理財機器人</title>
 <meta name="description" content="回答 16 題問卷，機器人用 5 檔台灣上市 ETF 與定存替你配置，並用證交所真實價格逐筆記帳。課程作品示範，不構成投資建議。">
-<meta name="theme-color" content="#F3F5F9">
+<meta name="theme-color" content="#D9DEE6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%232B4FE0%22/%3E%3Cpath d=%22M7 21l6-6 4 4 8-9%22 stroke=%22white%22 stroke-width=%223%22 fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%2316295C%22/%3E%3Cpath d=%22M7 21l6-6 4 4 8-9%22 stroke=%22white%22 stroke-width=%223%22 fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
@@ -48,6 +48,7 @@
         <button class="primary" id="start-btn" type="button">開始評估 <span class="muted-in">約 3 分鐘</span></button>
       </div>
       <div class="start-demo">
+        <div class="stage" aria-hidden="true"><div class="metal-card" id="s-card"></div></div>
         <p class="label">或看示範客戶</p>
         <div class="personas" id="personas"></div>
       </div>
@@ -82,32 +83,35 @@
 
   <!-- 總覽 -->
   <section class="view" id="v-overview" hidden>
-    <div class="hero">
-      <p class="hero-who"><span id="o-who"></span> <button class="info" type="button" data-h="hero" aria-label="說明：帳戶金額">?</button></p>
-      <p class="hero-num" id="o-value"></p>
-      <p class="hero-sub" id="o-change"></p>
-    </div>
-    <div class="card chart-card">
-      <div class="chart-head">
-        <div class="keys" id="o-keys"></div><button class="info" type="button" data-h="o-chart" aria-label="說明：帳戶走勢圖">?</button>
-        <div class="seg" id="o-range" role="group" aria-label="期間">
-          <button type="button" data-y="1">1 年</button><button type="button" data-y="3">3 年</button><button type="button" data-y="0" aria-pressed="true">全部</button>
+    <div class="top-grid">
+      <div class="vault">
+        <div class="vault-head">
+          <p class="hero-who"><span id="o-who"></span> <button class="info" type="button" data-h="hero" aria-label="說明：帳戶金額">?</button></p>
+          <div class="seg" id="o-range" role="group" aria-label="期間">
+            <button type="button" data-y="1">1 年</button><button type="button" data-y="3">3 年</button><button type="button" data-y="0" aria-pressed="true">全部</button>
+          </div>
         </div>
+        <p class="hero-num" id="o-value"></p>
+        <p class="hero-sub" id="o-change"></p>
+        <div class="chart" id="o-chart"></div>
+        <div class="keys-row"><div class="keys" id="o-keys"></div><button class="info" type="button" data-h="o-chart" aria-label="說明：帳戶走勢圖">?</button></div>
       </div>
-      <div class="chart" id="o-chart"></div>
+      <div class="top-side">
+        <div class="card loss" id="o-loss"></div>
+        <div class="kpis two" id="o-kpis"></div>
+      </div>
     </div>
-    <div class="kpis" id="o-kpis"></div>
     <div class="grid2">
-      <div class="card">
-        <h3>給你的建議 <button class="info" type="button" data-h="o-advice" aria-label="說明：給你的建議">?</button></h3>
-        <ul class="advice" id="o-advice"></ul>
-      </div>
-      <div class="card">
+      <div class="vault panel">
         <h3>現在的配置 <button class="info" type="button" data-h="o-alloc" aria-label="說明：現在的配置">?</button></h3>
         <p class="sub" id="o-alloc-sub"></p>
-        <div class="mini-alloc" id="o-alloc"></div>
-        <a class="more" href="#/monthly">這個月要買什麼 →</a>
+        <div class="holds" id="o-alloc"></div>
       </div>
+      <div class="card hold-card" id="o-hold" aria-live="polite"></div>
+    </div>
+    <div class="card">
+      <h3>給你的建議 <button class="info" type="button" data-h="o-advice" aria-label="說明：給你的建議">?</button></h3>
+      <ul class="advice" id="o-advice"></ul>
     </div>
   </section>
 
@@ -294,7 +298,7 @@
 
   <!-- 方法 -->
   <section class="view" id="v-method" hidden>
-    <div class="page-head"><h2>為什麼用這個方法</h2><p>試過哪些方法、用沒看過的資料怎麼驗證、哪些做了但沒有採用。</p></div>
+    <div class="page-head"><h2>為什麼用這個方法</h2><p>比過哪些方法、用沒看過的資料怎麼驗證、機器學習猜得到什麼。</p></div>
     <div class="card">
       <h3>4 種方法比一比 <button class="info" type="button" data-h="x-meth" aria-label="說明：4 種方法">?</button></h3>
       <p class="sub" id="p-meth-sub"></p>
@@ -314,8 +318,8 @@
       <div class="table-scroll"><table class="cmp" id="d-bands"></table></div>
     </div>
     <div class="card">
-      <h3>機器學習試過了，沒有採用 <button class="info" type="button" data-h="x-ml" aria-label="說明：機器學習">?</button></h3>
-      <p class="sub">兩條線都在看結果之前先寫好判定規則（2026-12-08 預先登記），三個條件全部通過才會換掉原本的方法。比較對象是當時的方法（方案 D）。這是固定在 2026-09-30 的研究，沒有跟著延長資料；它沒被採用，不影響配置。</p>
+      <h3>機器學習：猜得到波動，猜不到報酬 <button class="info" type="button" data-h="x-ml" aria-label="說明：機器學習">?</button></h3>
+      <p class="sub">Lasso、Ridge、XGBoost、LightGBM 四個模型的平均。2016 年起每個月只用以前的資料重新訓練、預測下個月，再和後來真的發生的比（資料到 2026/9/30）。能不能拿來決定買賣，照看結果之前就寫好的三個條件判斷；比較對象是當時的方法 D。</p>
       <div class="ml-grid" id="p-ml"></div>
     </div>
     <div class="card">
@@ -352,7 +356,7 @@
     <li><b>維持：偏離才調</b><span>每年第一個交易日換上新目標；年中任何一檔偏離目標超過 5 個百分點才調整，用前一個交易日的收盤價、整數股、實際手續費與證交稅記帳。</span></li>
     <li><b>每月投入：新錢補不夠的那檔</b><span>每月投入的錢先買比例低於目標的 ETF，不用賣，省手續費和證交稅；股數以零股計算。</span></li>
     <li><b>成績怎麼算</b><span>從 2021 年起每年只用當時以前的資料配置，隔年才面對沒看過的報酬；價格資料、回測和帳本都算到最新收盤（頁尾寫著日期）。和「同樣波動的 0050＋定存」比，四位示範客戶都小幅勝出、跌幅也較小；單看報酬追不上全部買 0050，因為 0050 的波動比大多數人能接受的高。</span></li>
-    <li><b>試過但沒採用</b><span>原本的做法是先估各檔報酬再最佳化（方案 D），在 2021–2026 同風險下輸 0050；也試過機器學習預測報酬與波動，都沒通過事先寫好的規則。改用風險平價是看過結果後決定的，所以另外用 2010–2020 的資料檢查，同樣贏 0050。</span></li>
+    <li><b>試過但沒採用</b><span>原本的做法是先估各檔報酬再最佳化（方案 D），在 2021–2026 同風險下輸 0050；機器學習也做了：猜得到波動、猜不到報酬，拿來買賣沒通過事先寫好的規則，所以配置不用它。改用風險平價是看過結果後決定的，所以另外用 2010–2020 的資料檢查，同樣贏 0050。</span></li>
   </ol>
   <p class="foot" id="how-foot">資料：證交所官方收盤價與除權息、投信投顧公會費用率、ETF 持股（MoneyDJ，2026-11-30～12-18）。課程作品示範，不構成投資建議。</p>
 </dialog>
